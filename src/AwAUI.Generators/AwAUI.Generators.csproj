@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    AwAUI 编译期源生成器（Roslyn 增量生成器，netstandard2.0）：
+    为 [State] / [Motion] / [Computed] 生成响应式成员，为组件与 ReactiveStore 生成 Props 胶水与快照。
+    来源：AwAUI 仓库 src/tools/AwAUI.Generators（MIT）。NuGet 上未随 AwAUI.Markup 分发，因此随仓库以源码方式引用。
+  -->
+  <PropertyGroup>
+    <!-- 作为 analyzer 引用时 MSBuild 会不传递 PublishAot/PublishTrimmed/自包含等全局属性；但 `dotnet publish -r` 的 RID 全局属性仍会到达这里。
+         从父项目继承的 RID 会让 netstandard2.0 触发 NETSDK1207/自包含错误，因此在求值阶段移除。 -->
+    <RuntimeIdentifier />
+    <SelfContained>false</SelfContained>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <RootNamespace>AwAUI.Generators</RootNamespace>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+    <IsPackable>false</IsPackable>
+    <PublishAot>false</PublishAot>
+    <PublishTrimmed>false</PublishTrimmed>
+    <IsAotCompatible>false</IsAotCompatible>
+    <NoWarn>$(NoWarn);RS2008;CS8600;CS8602;CS8604;CS8618</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <AdditionalFiles Include="AnalyzerReleases.Shipped.md" />
+    <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
+  </ItemGroup>
+</Project>

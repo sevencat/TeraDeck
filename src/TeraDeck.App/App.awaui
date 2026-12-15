@@ -1,0 +1,129 @@
+@* 根组件：Quasar 风格主壳（工具栏 + 侧边抽屉 + 内容区 + 状态栏）。M0 先静态展示，M1 接入终端标签。 *@
+<div class="@(_dark ? "q-layout q-layout--full td-app td-dark" : "q-layout q-layout--full td-app")">
+    <div class="q-toolbar q-toolbar--primary td-titlebar">
+        <div class="q-toolbar__title">
+            <div class="td-logo">TD</div>
+            <text class="q-toolbar__brand">@_shell.Title</text>
+            <text class="q-toolbar__version">@_shell.Version</text>
+        </div>
+        <div class="q-toolbar__actions">
+            <Button Class="q-btn q-btn--flat td-toolbar-btn" @onclick="ToggleSidebar">☰ 侧边栏</Button>
+            <Button Class="q-btn q-btn--flat td-toolbar-btn" @onclick="ToggleDark">@(_shell.IsDark ? "☀ 亮色" : "☾ 暗色")</Button>
+        </div>
+    </div>
+
+    <div class="td-body">
+        @if (_shell.SidebarVisible)
+        {
+            <div class="q-drawer td-sidebar">
+                <div class="q-item q-item--section">
+                    <text class="q-item__label">连接</text>
+                </div>
+                @if (_shell.ActiveView == "welcome")
+                {
+                    <div class="q-item q-item--active" @onclick='() => SelectView("welcome")'>
+                        <text class="q-item__label">欢迎</text>
+                    </div>
+                }
+                else
+                {
+                    <div class="q-item" @onclick='() => SelectView("welcome")'>
+                        <text class="q-item__label">欢迎</text>
+                    </div>
+                }
+                <div class="q-item q-item--muted">
+                    <text class="q-item__label">SSH 主机（M2）</text>
+                </div>
+                @if (_shell.ActiveView == "terminal")
+                {
+                    <div class="q-item q-item--active" @onclick='() => SelectView("terminal")'>
+                        <text class="q-item__label">本地终端（M1）</text>
+                    </div>
+                }
+                else
+                {
+                    <div class="q-item" @onclick='() => SelectView("terminal")'>
+                        <text class="q-item__label">本地终端（M1）</text>
+                    </div>
+                }
+                <div class="q-item q-item--muted">
+                    <text class="q-item__label">数据库（M3）</text>
+                </div>
+            </div>
+        }
+
+        @if (_shell.ActiveView == "terminal")
+        {
+            <div class="td-terminal-view">
+                <div class="q-tabs td-terminal-tabs">
+                    <div class="q-tab q-tab--active">
+                        <text class="q-tab__label">本地 shell</text>
+                    </div>
+                    <Button Class="q-btn q-btn--secondary td-terminal-tabs__action" @onclick='() => SelectView("database")'>新建数据库标签</Button>
+                </div>
+                <TerminalCanvas />
+            </div>
+        }
+        else if (_shell.ActiveView == "database")
+        {
+            <div class="td-content">
+                <div class="q-card td-welcome">
+                    <text class="q-card__title">数据库管理</text>
+                    <text class="q-card__subtitle">SQLite / MySQL / PostgreSQL 接入将在 M3 提供</text>
+                    <div class="q-separator"></div>
+                    <text class="q-card__body">当前版本仅包含 M1 本地终端。</text>
+                    <div class="td-welcome__actions">
+                        <Button Class="q-btn q-btn--primary" @onclick='() => SelectView("terminal")'>新建终端标签</Button>
+                        <Button Class="q-btn q-btn--secondary" @onclick='() => SelectView("database")'>新建数据库标签</Button>
+                    </div>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="td-content">
+                <div class="q-card td-welcome">
+                    <text class="q-card__title">欢迎使用 @_shell.Title</text>
+                    <text class="q-card__subtitle">终端与数据库统一工作台 · Quasar 风格界面</text>
+                    <div class="q-separator"></div>
+                    <text class="q-card__body">@_shell.StatusText</text>
+                    <div class="td-chips">
+                        <text class="q-chip q-chip--positive">NativeAOT</text>
+                        <text class="q-chip q-chip--info">AwAUI</text>
+                        <text class="q-chip q-chip--warning">SQLite 配置</text>
+                    </div>
+                    <div class="td-welcome__actions">
+                        <Button Class="q-btn q-btn--primary" @onclick='() => SelectView("terminal")'>新建终端标签</Button>
+                        <Button Class="q-btn q-btn--secondary" @onclick='() => SelectView("database")'>新建数据库标签</Button>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="q-footer td-statusbar">
+        <text class="td-statusbar__text">@_statusLine</text>
+    </div>
+</div>
+
+@code {
+    // 不能在字段初始化器里调用 UseStore（实例方法），在 Build 首次执行前惰性解析。
+    ShellStore? _shellCache;
+
+    ShellStore _shell => _shellCache ??= UseStore<ShellStore>();
+
+    bool _dark => _shell.IsDark;
+
+    [Computed] string _statusLine => $"视图：{_shell.ActiveView} · 主题：{(_shell.IsDark ? "暗色" : "亮色")} · 模块：{_shell.StatusText}";
+
+    void ToggleSidebar() => _shell.ToggleSidebar();
+
+    void ToggleDark()
+    {
+        _shell.ToggleDark();
+        if (Root is { } root)
+            FluentTheme.SetVariant(root, _shell.IsDark ? FluentThemeVariant.Dark : FluentThemeVariant.Light);
+    }
+
+    void SelectView(string viewId) => _shell.SelectView(viewId);
+}

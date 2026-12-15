@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TeraDeck.Core/TeraDeck.Core.csproj" />
+    <Project Path="src/TeraDeck.App/TeraDeck.App.csproj" />
+    <Project Path="src/AwAUI.Generators/AwAUI.Generators.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TeraDeck.Core.Tests/TeraDeck.Core.Tests.csproj" />
+    <Project Path="tests/TeraDeck.App.HeadlessTests/TeraDeck.App.HeadlessTests.csproj" />
+  </Folder>
+</Solution>

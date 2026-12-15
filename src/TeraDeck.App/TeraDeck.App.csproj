@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- UI 壳 + 组合根。引用 Core 与 AwAUI；平台元包通过 buildTransitive 注入启动注册钩子。 -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>TeraDeck.App</RootNamespace>
+    <AssemblyName>TeraDeck</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PublishAot>true</PublishAot>
+    <AwAUIMarkupBuiltInNamespaces>none</AwAUIMarkupBuiltInNamespaces>
+    <!-- 发布体积预设：dotnet publish -c Release -r win-x64 -p:SizeOptimized=true -->
+    <StripSymbols Condition="'$(SizeOptimized)' == 'true'">true</StripSymbols>
+    <InvariantGlobalization Condition="'$(SizeOptimized)' == 'true'">true</InvariantGlobalization>
+    <IlcGenerateCompleteTypeMetadata Condition="'$(SizeOptimized)' == 'true'">false</IlcGenerateCompleteTypeMetadata>
+    <StackTraceSupport Condition="'$(SizeOptimized)' == 'true'">false</StackTraceSupport>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AwAUI" />
+    <PackageReference Include="AwAUI.Markup" />
+    <PackageReference Include="AwAUI.Desktop.Windows" Condition="$([System.String]::Copy('$(AwAUIHostRuntime)').StartsWith('win'))" />
+    <PackageReference Include="AwAUI.Desktop.macOS" Condition="$([System.String]::Copy('$(AwAUIHostRuntime)').StartsWith('osx'))" />
+    <PackageReference Include="AwAUI.Desktop.Linux" Condition="$([System.String]::Copy('$(AwAUIHostRuntime)').StartsWith('linux'))" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(RepoRoot)src/TeraDeck.Core/TeraDeck.Core.csproj" />
+    <!-- AwAUI.Generators：.awaui 编译器不含 [State]/[Computed] 与 Props 胶水生成，需以 analyzer 方式引用 -->
+    <ProjectReference Include="$(RepoRoot)src/AwAUI.Generators/AwAUI.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AwAUIGlobalStylesheet Include="Styles\quasar.css" />
+  </ItemGroup>
+
+  <!-- 供 Headless 测试项目复用的 Markup 输入（App.awaui、_Imports.awaui、全局样式表）。
+       引用方通过 MSBuild 任务调用 GetTeraDeckAwAUIMarkupFiles 取回，再由其自身的 Markup 生成器生成。 -->
+  <ItemGroup>
+    <AwAUIMarkupAdditionalFiles Include="App.awaui" />
+    <AwAUIMarkupAdditionalFiles Include="_Imports.awaui" />
+    <AwAUIMarkupAdditionalFiles Include="Styles\quasar.css" />
+  </ItemGroup>
+  <Target Name="GetTeraDeckAwAUIMarkupFiles" Returns="@(AwAUIMarkupAdditionalFiles->'%(FullPath)')" />
+</Project>
