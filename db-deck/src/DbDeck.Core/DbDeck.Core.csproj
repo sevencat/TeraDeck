@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 领域模型 + 接口 + 服务实现。约束：本项目禁止引用任何 AwAUI 程序集。 -->
+  <PropertyGroup>
+    <RootNamespace>DbDeck.Core</RootNamespace>
+    <IsAotCompatible>true</IsAotCompatible>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+    <PackageReference Include="SSH.NET" />
+  </ItemGroup>
+</Project>

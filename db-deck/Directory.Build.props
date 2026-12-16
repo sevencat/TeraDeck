@@ -1,0 +1,16 @@
+<Project>
+  <PropertyGroup>
+    <RepoRoot>$(MSBuildThisFileDirectory)</RepoRoot>
+    <TargetFramework>net11.0</TargetFramework>
+    <LangVersion>preview</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Deterministic>true</Deterministic>
+    <Version>0.1.0-dev</Version>
+    <AwAUIHostRuntime Condition="'$(RuntimeIdentifier)' != ''">$(RuntimeIdentifier)</AwAUIHostRuntime>
+    <AwAUIHostRuntime Condition="'$(AwAUIHostRuntime)' == '' and $([MSBuild]::IsOSPlatform('Windows'))">win</AwAUIHostRuntime>
+    <AwAUIHostRuntime Condition="'$(AwAUIHostRuntime)' == '' and $([MSBuild]::IsOSPlatform('OSX'))">osx</AwAUIHostRuntime>
+    <AwAUIHostRuntime Condition="'$(AwAUIHostRuntime)' == '' and $([MSBuild]::IsOSPlatform('Linux'))">linux</AwAUIHostRuntime>
+  </PropertyGroup>
+</Project>

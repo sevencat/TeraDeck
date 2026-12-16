@@ -1,6 +1,0 @@
-@* 与被测 src/TeraDeck.App/_Imports.awaui 保持一致；生成器默认已导入 System、System.Collections.Generic、System.Linq、AwAUI.UI。 *@
-@using AwAUI.Controls
-@using AwAUI.Controls.Primitives
-@using AwAUI.Themes.Fluent
-
-@using TeraDeck.App.Stores

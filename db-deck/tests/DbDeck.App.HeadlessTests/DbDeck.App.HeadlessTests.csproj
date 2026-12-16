@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 无头界面测试：HeadlessPlatform + 软件光栅渲染真实 DbDeck.App 程序集里的 App 组件。 -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <AwAUIMarkupBuiltInNamespaces>none</AwAUIMarkupBuiltInNamespaces>
+    <DbDeckAppProject>$(RepoRoot)src/DbDeck.App/DbDeck.App.csproj</DbDeckAppProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="AwAUI" />
+    <PackageReference Include="AwAUI.Headless" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(DbDeckAppProject)" />
+  </ItemGroup>
+</Project>

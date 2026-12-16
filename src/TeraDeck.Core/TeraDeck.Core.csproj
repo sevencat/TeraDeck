@@ -1,8 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <!-- 领域模型 + 接口 + 服务实现。约束 G4：本项目禁止引用任何 AwAUI 程序集（不引 XML 文档，避免引用感知误差）。 -->
-  <PropertyGroup>
-    <RootNamespace>TeraDeck.Core</RootNamespace>
-    <IsAotCompatible>true</IsAotCompatible>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-  </PropertyGroup>
-</Project>

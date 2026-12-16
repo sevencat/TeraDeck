@@ -1,0 +1,741 @@
+@* 根组件：Quasar 风格数据库工作台主壳（工具栏 + 侧边抽屉 + 内容区 + 状态栏 + 连接编辑模态框）。 *@
+<div class="@(_dark ? "q-layout q-layout--full td-app td-dark" : "q-layout q-layout--full td-app")">
+    <div class="q-toolbar q-toolbar--primary td-titlebar">
+        <div class="q-toolbar__title">
+            <div class="td-logo">DB</div>
+            <text class="q-toolbar__brand">@_shell.Title</text>
+            <text class="q-toolbar__version">@_shell.Version</text>
+        </div>
+        <div class="q-toolbar__actions">
+            <Button Class="q-btn q-btn--flat td-toolbar-btn" @onclick="ToggleSidebar">☰ 侧边栏</Button>
+            <Button Class="q-btn q-btn--flat td-toolbar-btn" @onclick="ToggleDark">@(_shell.IsDark ? "☀ 亮色" : "☾ 暗色")</Button>
+            <Button Class="q-btn q-btn--flat td-toolbar-btn" @onclick="NewConnection">＋ 新建连接</Button>
+            <Button Class="q-btn q-btn--flat td-toolbar-btn" @onclick="NewQueryTab">SQL 查询</Button>
+            <Button Class="q-btn q-btn--flat td-toolbar-btn" @onclick='() => SelectView("settings")'>设置</Button>
+        </div>
+    </div>
+
+    <div class="td-body">
+        @if (_shell.SidebarVisible)
+        {
+            <div class="td-drawer-host">
+                <div class="q-drawer td-sidebar">
+                    <div class="q-item q-item--section">
+                        <text class="q-item__label">视图</text>
+                    </div>
+                    <div class="@(_shell.ActiveView == "welcome" ? "q-item q-item--active" : "q-item")" @onclick='() => SelectView("welcome")'>
+                        <text class="q-item__label">欢迎</text>
+                    </div>
+                    <div class="@(_shell.ActiveView == "query" ? "q-item q-item--active" : "q-item")" @onclick="NewQueryTab">
+                        <text class="q-item__label">SQL 查询</text>
+                    </div>
+                    <div class="@(_shell.ActiveView == "settings" ? "q-item q-item--active" : "q-item")" @onclick='() => SelectView("settings")'>
+                        <text class="q-item__label">设置</text>
+                    </div>
+                    <div class="q-item q-item--section">
+                        <text class="q-item__label">连接（@_connections.ConfigCount）</text>
+                    </div>
+                    @if (_connections.ConfigCount == 0)
+                    {
+                        <text class="td-tree-empty">还没有连接</text>
+                    }
+                    else
+                    {
+                        @foreach (var conn in _connectionRows)
+                        {
+                            @if (conn.IsEmptyHint)
+                            {
+                                <text class="td-tree-empty" @key="conn.Key">（没有表）</text>
+                            }
+                            else
+                            {
+                            <div class="td-tree-node @(conn.Active ? "td-tree-node--active" : "")" @key="conn.Key" @onclick='() => OnConnectionClick(conn.Id)'>
+                                <text class="td-tree-node__caret">@conn.Caret</text>
+                                <text class="q-item__dot @(conn.Connected ? "q-item__dot--on" : "")"></text>
+                                <text class="td-tree-node__label">@conn.Label</text>
+                                <Button Class="q-btn q-btn--flat td-chip-btn" @onclick='() => ToggleConnect(conn.Id)'>@conn.ActionLabel</Button>
+                            </div>
+                            @foreach (var t in conn.Tables)
+                            {
+                                <div class="td-tree-node @(t.Active ? "td-tree-node--active" : "")" @key="t.Key" @onclick='() => OpenTable(t.ConnectionId, t.Name)'>
+                                    <text class="td-tree-node__caret">@t.Icon</text>
+                                    <text class="td-tree-node__label">@t.Name</text>
+                                </div>
+                            }
+                            }
+                        }
+                    }
+                    <div class="td-tree-actions">
+                        <Button Class="q-btn q-btn--flat td-tree-action-btn" @onclick="NewConnection">＋ 新建连接</Button>
+                    </div>
+                </div>
+            </div>
+        }
+
+        @if (_shell.ActiveView == "query")
+        {
+            <div class="td-content">
+                <div class="td-workspace">
+                    <div class="td-query-editor">
+                        <div class="td-query-editor__toolbar">
+                            <text class="td-muted">@_connectionLabel</text>
+                            <Button Class="q-btn q-btn--primary td-chip-btn" @onclick="RunQuery">▶ 执行</Button>
+                            <Button Class="q-btn q-btn--secondary td-chip-btn" @onclick="ToggleHistory">历史记录</Button>
+                            <Button Class="q-btn q-btn--secondary td-chip-btn" @onclick="SaveCurrentSql">保存 SQL</Button>
+                        </div>
+                        <input class="td-query-editor__sql" value="@_query.SqlText" @oninput="OnSqlInput" @onkeydown="OnSqlKeyDown" />
+                    </div>
+                    @if (_query.ShowHistory)
+                    {
+                        <div class="td-result-info">
+                            <text class="td-muted">历史记录（点击填入编辑器）</text>
+                        </div>
+                        <div class="td-grid-wrap">
+                            @if (_query.History.Count == 0)
+                            {
+                                <text class="td-grid-empty">暂无历史记录</text>
+                            }
+                            else
+                            {
+                                @foreach (var h in _historyItems)
+                                {
+                                    <div class="q-item" @key="h.Key" @onclick='() => UseHistory(h.Index)'>
+                                        <text class="td-muted">@h.Meta</text>
+                                        <text class="q-item__label">@h.Sql</text>
+                                    </div>
+                                }
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="td-query-result">
+                            <div class="td-result-info">
+                                <text class="td-result-info__status @(_resultStatusClass)">@_query.ResultStatus</text>
+                                <text>@_query.ResultSummary</text>
+                            </div>
+                            @if (!string.IsNullOrEmpty(_query.ResultError))
+                            {
+                                <div class="td-result-info">
+                                    <text class="td-result-error">@_query.ResultError</text>
+                                </div>
+                            }
+                            <div class="td-grid-wrap">
+                                @if (_resultVersion == 0 || _resultColumns.Count == 0)
+                                {
+                                    <text class="td-grid-empty">@(_resultVersion == 0 ? "执行查询后在此显示结果" : "没有返回列")</text>
+                                }
+                                else
+                                {
+                                    <div class="td-grid">
+                                        <div class="td-grid__head">
+                                            @foreach (var col in _resultColumns)
+                                            {
+                                                <div class="td-grid__cell td-grid__cell--head" @key="col.Name">
+                                                    <text>@col.Name</text>
+                                                </div>
+                                            }
+                                        </div>
+                                        @if (_resultRows.Count == 0)
+                                        {
+                                            <text class="td-grid-empty" @key="@("result-empty")">查询成功，返回 0 行</text>
+                                        }
+                                        else
+                                        {
+                                            @foreach (var row in _resultRows)
+                                            {
+                                                <div class="td-grid__row" @key="row.Key">
+                                                    @foreach (var cell in row.Cells)
+                                                    {
+                                                        <div class="td-grid__cell @(cell.IsNull ? "td-grid__cell--null" : "")" @key="cell.Key">
+                                                            <text>@cell.Text</text>
+                                                        </div>
+                                                    }
+                                                </div>
+                                            }
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+        else if (_shell.ActiveView == "data")
+        {
+            <div class="td-content">
+                <div class="td-data-view">
+                    <div class="td-data-view__toolbar">
+                        <text class="td-data-view__title">@_dataTitle</text>
+                        <Button Class="q-btn q-btn--secondary td-chip-btn" @onclick="PrevPage">上一页</Button>
+                        <Button Class="q-btn q-btn--secondary td-chip-btn" @onclick="NextPage">下一页</Button>
+                        <Button Class="q-btn q-btn--secondary td-chip-btn" @onclick="RefreshData">刷新</Button>
+                    </div>
+                    <div class="td-result-info">
+                        <text>@_query.DataSummary</text>
+                        @if (!string.IsNullOrEmpty(_query.DataError))
+                        {
+                            <text class="td-result-error">@_query.DataError</text>
+                        }
+                    </div>
+                    <div class="td-grid-wrap">
+                        @if (_dataVersion == 0 || _dataColumns.Count == 0)
+                        {
+                            <text class="td-grid-empty">@(_dataVersion == 0 ? "在左侧选择数据表" : "没有数据")</text>
+                        }
+                        else
+                        {
+                            <div class="td-grid">
+                                <div class="td-grid__head">
+                                    @foreach (var col in _dataColumns)
+                                    {
+                                        <div class="td-grid__cell td-grid__cell--head" @key="col.Name">
+                                            <text>@col.Name</text>
+                                        </div>
+                                    }
+                                </div>
+                                @if (_dataRows.Count == 0)
+                                {
+                                    <text class="td-grid-empty" @key="@("data-empty")">表为空</text>
+                                }
+                                else
+                                {
+                                    @foreach (var row in _dataRows)
+                                    {
+                                        <div class="td-grid__row" @key="row.Key">
+                                            @foreach (var cell in row.Cells)
+                                            {
+                                                <div class="td-grid__cell @(cell.IsNull ? "td-grid__cell--null" : "")" @key="cell.Key">
+                                                    <text>@cell.Text</text>
+                                                </div>
+                                            }
+                                        </div>
+                                    }
+                                }
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+        else if (_shell.ActiveView == "settings")
+        {
+            <div class="td-content td-content--center">
+                <div class="q-card td-welcome">
+                    <text class="q-card__title">设置</text>
+                    <text class="q-card__subtitle">外观、编辑器与查询默认值</text>
+                    <div class="q-separator"></div>
+                    <div class="td-form">
+                        <div class="td-form__row">
+                            <text class="td-form__label">主题</text>
+                            <Button Class="@(_settings.Theme == "light" ? "q-btn q-btn--primary td-chip-btn" : "q-btn q-btn--secondary td-chip-btn")" @onclick='() => SetTheme("light")'>亮色</Button>
+                            <Button Class="@(_settings.Theme == "dark" ? "q-btn q-btn--primary td-chip-btn" : "q-btn q-btn--secondary td-chip-btn")" @onclick='() => SetTheme("dark")'>暗色</Button>
+                            <Button Class="@(_settings.Theme == "system" ? "q-btn q-btn--primary td-chip-btn" : "q-btn q-btn--secondary td-chip-btn")" @onclick='() => SetTheme("system")'>跟随系统</Button>
+                        </div>
+                        <div class="td-form__row">
+                            <text class="td-form__label">默认驱动</text>
+                            <text class="td-modal__line">@_settings.DefaultDriver</text>
+                        </div>
+                        <div class="td-form__row">
+                            <text class="td-form__label">编辑器字号</text>
+                            <Button Class="q-btn q-btn--secondary td-chip-btn" @onclick="DecreaseFont">−</Button>
+                            <text class="td-modal__line">@($"{_settings.FontSize:0} px")</text>
+                            <Button Class="q-btn q-btn--secondary td-chip-btn" @onclick="IncreaseFont">+</Button>
+                        </div>
+                        <div class="td-form__row">
+                            <text class="td-form__label">每页行数</text>
+                            <text class="td-modal__line">@_settings.DefaultPageSize</text>
+                        </div>
+                    </div>
+                    <text class="td-muted">状态目录：@_stateDir</text>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="td-content td-content--center">
+                <div class="q-card td-welcome">
+                    <text class="q-card__title">欢迎使用 @_shell.Title</text>
+                    <text class="q-card__subtitle">数据库工作台 · Quasar 风格界面 · AwAUI + NativeAOT</text>
+                    <div class="q-separator"></div>
+                    <text class="q-card__body">@_shell.StatusText</text>
+                    <div class="td-chips">
+                        <text class="q-chip q-chip--positive">NativeAOT</text>
+                        <text class="q-chip q-chip--info">AwAUI</text>
+                        <text class="q-chip q-chip--warning">SQLite 驱动</text>
+                    </div>
+                    <div class="td-welcome__actions">
+                        <Button Class="q-btn q-btn--primary" @onclick="NewConnection">新建连接</Button>
+                        <Button Class="q-btn q-btn--secondary" @onclick="NewQueryTab">SQL 查询</Button>
+                        <Button Class="q-btn q-btn--secondary" @onclick='() => SelectView("settings")'>设置</Button>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="q-footer td-statusbar">
+        <text class="td-statusbar__text">@_statusLine</text>
+    </div>
+
+    @if (_editor.IsOpen)
+    {
+        <div class="td-modal">
+            <div class="q-card td-modal__card">
+                <text class="q-card__title">@(string.IsNullOrEmpty(_editor.EditingId) ? "新建连接" : "编辑连接")</text>
+                <text class="q-card__subtitle">连接密码经本地密钥加密后保存在 SQLite 状态库；未勾选保存时不落盘。</text>
+                <div class="q-separator"></div>
+                <div class="td-form">
+                    <div class="td-form__row">
+                        <text class="td-form__label">连接类型</text>
+                        <div class="td-type-list">
+                            @foreach (var t in _editorTypes)
+                            {
+                                <Button Class="@(t.Active ? "q-btn td-type-chip td-type-chip--active" : "q-btn td-type-chip")" @key="t.DbType" @onclick='() => ChooseType(t.DbType)'>@t.Label</Button>
+                            }
+                        </div>
+                    </div>
+                    <div class="td-form__row">
+                        <text class="td-form__label">名称</text>
+                        <input class="td-input" value="@_editor.Name" placeholder="可选，默认使用连接串" @oninput="OnEditorNameInput" />
+                    </div>
+                    @if (!_editorIsFileDb)
+                    {
+                        <div class="td-form__row">
+                            <text class="td-form__label">主机</text>
+                            <input class="td-input" value="@_editor.Host" placeholder="127.0.0.1" @oninput="OnEditorHostInput" />
+                        </div>
+                        <div class="td-form__row">
+                            <text class="td-form__label">端口</text>
+                            <input class="td-input" value="@_editor.PortText" @oninput="OnEditorPortInput" />
+                        </div>
+                        <div class="td-form__row">
+                            <text class="td-form__label">用户名</text>
+                            <input class="td-input" value="@_editor.Username" @oninput="OnEditorUserInput" />
+                        </div>
+                        <div class="td-form__row">
+                            <text class="td-form__label">密码</text>
+                            <input class="td-input" type="password" value="@_editor.Password" @oninput="OnEditorPasswordInput" />
+                        </div>
+                    }
+                    <div class="td-form__row">
+                        <text class="td-form__label">@(_editorIsFileDb ? "文件路径" : "数据库")</text>
+                        <input class="td-input" value="@_editor.Database" placeholder="@(_editorIsFileDb ? "例如 C:\\data\\app.db" : "数据库名")" @oninput="OnEditorDatabaseInput" />
+                    </div>
+                    <div class="td-form__row">
+                        <text class="td-form__label">凭据</text>
+                        <Button Class="@(_editor.SavePassword ? "q-btn q-btn--primary td-chip-btn" : "q-btn q-btn--secondary td-chip-btn")" @onclick="ToggleSavePassword">@(_editor.SavePassword ? "☑ 保存密码" : "☐ 保存密码")</Button>
+                    </div>
+                    @if (!string.IsNullOrEmpty(_editor.ErrorText))
+                    {
+                        <text class="td-error">@_editor.ErrorText</text>
+                    }
+                    @if (!string.IsNullOrEmpty(_editor.TestMessage))
+                    {
+                        <text class="td-muted">@_editor.TestMessage</text>
+                    }
+                </div>
+                <div class="td-modal__actions">
+                    <Button Class="q-btn q-btn--secondary td-chip-btn" @onclick="TestFromEditor">测试连接</Button>
+                    <Button Class="q-btn q-btn--secondary td-chip-btn" @onclick="SaveFromEditor">保存</Button>
+                    <Button Class="q-btn q-btn--primary td-chip-btn" @onclick="ConnectFromEditor">保存并连接</Button>
+                    <Button Class="q-btn q-btn--secondary td-chip-btn" @onclick="CancelEditor">取消</Button>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+@code {
+    ShellStore? _shellCache;
+    ConnectionStore? _connectionsCache;
+    ConnectionEditorStore? _editorCache;
+    QueryStore? _queryCache;
+    SettingsStore? _settingsCache;
+
+    ShellStore _shell => _shellCache ??= UseStore<ShellStore>();
+
+    ConnectionStore _connections => _connectionsCache ??= UseStore<ConnectionStore>();
+
+    ConnectionEditorStore _editor => _editorCache ??= UseStore<ConnectionEditorStore>();
+
+    QueryStore _query => _queryCache ??= UseStore<QueryStore>();
+
+    SettingsStore _settings => _settingsCache ??= UseStore<SettingsStore>();
+
+    bool _dark => _shell.IsDark;
+
+    [Computed] string _statusLine => $"视图：{_shell.ActiveView} · 主题：{(_shell.IsDark ? "暗色" : "亮色")} · 连接：{_connections.ConfigCount} · {_shell.StatusText}";
+
+    [Computed] string _connectionLabel => string.IsNullOrEmpty(_query.ConnectionLabel) ? "未选择连接" : $"连接：{_query.ConnectionLabel}";
+
+    [Computed] string _dataTitle => string.IsNullOrEmpty(_query.DataTable) ? "数据浏览" : $"表：{_query.DataTable}";
+
+    [Computed] string _stateDir => AppServices.Core.Paths.DataDir;
+
+    [Computed] string _resultStatusClass => _query.ResultStatus == "成功" ? "td-result-Success" : (_query.ResultStatus == "失败" ? "td-result-Error" : "td-muted");
+
+    [Computed] IReadOnlyList<EditorTypeItem> _editorTypes
+    {
+        get
+        {
+            var list = new List<EditorTypeItem>();
+            foreach (var d in AppServices.Core.ConnectionTypes.All)
+                list.Add(new EditorTypeItem(d.DbType, string.IsNullOrEmpty(d.Label) ? d.DbType : d.Label, string.Equals(d.DbType, _editor.DbType, StringComparison.OrdinalIgnoreCase)));
+            return list;
+        }
+    }
+
+    [Computed] bool _editorIsFileDb =>
+        _editor.DbType.Equals("sqlite", StringComparison.OrdinalIgnoreCase) || _editor.DbType.Equals("duckdb", StringComparison.OrdinalIgnoreCase);
+
+    [Computed] IReadOnlyList<ConnectionItem> _connectionRows
+    {
+        get
+        {
+            _ = _connections.TreeVersion;
+            var list = new List<ConnectionItem>();
+            foreach (var c in _connections.Configs)
+            {
+                bool connected = _connections.IsConnected(c.Id);
+                string rootKey = ConnectionStore.TreeKey(c.Id, "root");
+                bool expanded = _connections.IsExpanded(rootKey);
+                var tables = new List<TableItem>();
+                if (expanded)
+                {
+                    foreach (var t in _connections.TablesOf(c.Id))
+                    {
+                        string tableName = t.ObjectName ?? t.Label;
+                        bool active = _connections.ActiveTableKey == c.Id + "|" + tableName;
+                        tables.Add(new TableItem(t.Id, tableName, t.Kind == TreeNodeKind.View ? "◇" : "▦", c.Id, tableName, active));
+                    }
+                }
+                list.Add(new ConnectionItem(
+                    c.Id,
+                    c.DisplayName,
+                    c.Id == _connections.SelectedConnectionId,
+                    connected,
+                    connected ? "断开" : "连接",
+                    expanded ? "▾" : "▸",
+                    tables,
+                    false));
+                if (expanded && (tables.Count == 0 || !connected))
+                {
+                    list.Add(new ConnectionItem(
+                        c.Id,
+                        connected ? "（没有表）" : "（未连接）",
+                        false,
+                        connected,
+                        "",
+                        "",
+                        [],
+                        true));
+                }
+            }
+            return list;
+        }
+    }
+
+    [Computed] int _resultVersion
+    {
+        get
+        {
+            _ = _query.ResultVersion;
+            _ = _query.Result;
+            return _query.ResultVersion;
+        }
+    }
+
+    [Computed] IReadOnlyList<GridColumn> _resultColumns => BuildColumns(_query.Result);
+
+    [Computed] IReadOnlyList<GridRow> _resultRows => BuildRows(_query.Result);
+
+    [Computed] int _dataVersion
+    {
+        get
+        {
+            _ = _query.DataVersion;
+            _ = _query.DataResult;
+            return _query.DataVersion;
+        }
+    }
+
+    [Computed] IReadOnlyList<GridColumn> _dataColumns => BuildColumns(_query.DataResult);
+
+    [Computed] IReadOnlyList<GridRow> _dataRows => BuildRows(_query.DataResult);
+
+    [Computed] IReadOnlyList<HistoryItem> _historyItems
+    {
+        get
+        {
+            _ = _query.HistoryVersion;
+            var list = new List<HistoryItem>();
+            var items = _query.History;
+            for (int i = 0; i < items.Count; i++)
+            {
+                var h = items[i];
+                string sql = h.Sql.Replace("\r", " ").Replace("\n", " ");
+                if (sql.Length > 80) sql = sql[..80] + "…";
+                string status = h.Status == "error" ? "失败" : "成功";
+                list.Add(new HistoryItem(i, h.Id.ToString(), $"{h.ExecutedAt} · {status} · {h.ExecutionTimeMs:0.##} ms", sql, i));
+            }
+            return list;
+        }
+    }
+
+    static IReadOnlyList<GridColumn> BuildColumns(QueryResult? r)
+    {
+        var cols = new List<GridColumn>();
+        if (r is null) return cols;
+        for (int i = 0; i < r.Columns.Count; i++)
+            cols.Add(new GridColumn(i, r.Columns[i] + "#" + i, r.Columns[i]));
+        return cols;
+    }
+
+    static IReadOnlyList<GridRow> BuildRows(QueryResult? r)
+    {
+        var rows = new List<GridRow>();
+        if (r is null) return rows;
+        for (int ri = 0; ri < r.Rows.Count; ri++)
+        {
+            var src = r.Rows[ri];
+            var cells = new List<GridCell>(src.Count);
+            for (int ci = 0; ci < src.Count; ci++)
+            {
+                string? v = src[ci];
+                cells.Add(new GridCell(ci, v ?? "NULL", v is null));
+            }
+            rows.Add(new GridRow("r" + ri, cells));
+        }
+        return rows;
+    }
+
+    void ToggleSidebar() => _shell.ToggleSidebar();
+
+    void ToggleDark()
+    {
+        _shell.ToggleDark();
+        var s = _settings.ToModel() with { Theme = _shell.IsDark ? "dark" : "light" };
+        _settings.Theme = s.Theme;
+        _settings.Persist();
+        if (Root is { } root)
+            FluentTheme.SetVariant(root, _shell.IsDark ? FluentThemeVariant.Dark : FluentThemeVariant.Light);
+    }
+
+    void SelectView(string viewId) => _shell.SelectView(viewId);
+
+    void SetTheme(string theme)
+    {
+        _settings.Theme = theme;
+        _settings.Persist();
+        bool dark = theme == "dark";
+        _shell.IsDark = dark;
+        if (Root is { } root)
+            FluentTheme.SetVariant(root, dark ? FluentThemeVariant.Dark : FluentThemeVariant.Light);
+    }
+
+    void DecreaseFont()
+    {
+        if (_settings.FontSize > 9) _settings.FontSize -= 1;
+        _settings.Persist();
+    }
+
+    void IncreaseFont()
+    {
+        if (_settings.FontSize < 28) _settings.FontSize += 1;
+        _settings.Persist();
+    }
+
+    void NewConnection() => _editor.OpenNew(_settings.DefaultDriver, AppServices.Core.ConnectionTypes.All);
+
+    void ChooseType(string dbType)
+    {
+        var d = AppServices.Core.ConnectionTypes.Find(dbType);
+        if (d is not null) _editor.ChooseType(d);
+    }
+
+    void ToggleSavePassword() => _editor.SavePassword = !_editor.SavePassword;
+
+    void OnEditorNameInput(InputEvent e) => _editor.Name = e.Value ?? string.Empty;
+
+    void OnEditorHostInput(InputEvent e) => _editor.Host = e.Value ?? string.Empty;
+
+    void OnEditorPortInput(InputEvent e) => _editor.PortText = e.Value ?? string.Empty;
+
+    void OnEditorUserInput(InputEvent e) => _editor.Username = e.Value ?? string.Empty;
+
+    void OnEditorPasswordInput(InputEvent e) => _editor.Password = e.Value ?? string.Empty;
+
+    void OnEditorDatabaseInput(InputEvent e) => _editor.Database = e.Value ?? string.Empty;
+
+    void CancelEditor() => _editor.Close();
+
+    void SaveFromEditor()
+    {
+        var config = _editor.TryBuild(out _);
+        if (config is null) return;
+        _connections.Save(config, _editor.SavePassword);
+        _editor.Close();
+        _shell.SetStatus($"已保存连接：{config.DisplayName}");
+    }
+
+    void TestFromEditor()
+    {
+        var config = _editor.TryBuild(out _);
+        if (config is null) return;
+        _editor.Testing = true;
+        _editor.TestMessage = "测试中…";
+        _ = RunTestAsync(config);
+    }
+
+    async Task RunTestAsync(ConnectionConfig config)
+    {
+        try
+        {
+            var r = await AppServices.Core.Connections.TestAsync(config).ConfigureAwait(true);
+            _editor.TestMessage = r.Success ? $"连接成功 · {r.LatencyMs:0.##} ms {r.ServerVersion}" : $"连接失败：{r.Message}";
+        }
+        catch (Exception ex)
+        {
+            _editor.TestMessage = "连接失败：" + ex.Message;
+        }
+        finally
+        {
+            _editor.Testing = false;
+        }
+    }
+
+    void ConnectFromEditor()
+    {
+        var config = _editor.TryBuild(out _);
+        if (config is null) return;
+        var saved = _connections.Save(config, _editor.SavePassword);
+        _editor.Close();
+        _ = ConnectAndOpenAsync(saved);
+    }
+
+    async Task ConnectAndOpenAsync(ConnectionConfig config)
+    {
+        var resp = await _connections.ConnectAsync(config).ConfigureAwait(true);
+        if (!resp.Success)
+        {
+            _shell.SetStatus("连接失败：" + resp.Message);
+            return;
+        }
+        _shell.SetStatus($"已连接：{config.DisplayName}");
+        _query.BindConnection(config, keepSql: false);
+        _shell.SelectView("query");
+    }
+
+    void ToggleConnect(string connectionId)
+    {
+        if (_connections.IsConnected(connectionId))
+        {
+            _ = _connections.DisconnectAsync(connectionId);
+            _shell.SetStatus("已断开");
+            return;
+        }
+        var c = _connections.Selected;
+        var conn = _connections.Configs.FirstOrDefault(x => x.Id == connectionId);
+        if (conn is not null) _ = ConnectAndOpenAsync(conn);
+    }
+
+    void OnConnectionClick(string connectionId)
+    {
+        _connections.SelectConnection(connectionId);
+        _connections.ToggleExpand(ConnectionStore.TreeKey(connectionId, "root"));
+    }
+
+    void NewQueryTab()
+    {
+        var conn = _connections.Selected ?? _connections.Configs.FirstOrDefault(c => _connections.IsConnected(c.Id));
+        if (conn is not null)
+        {
+            if (!_connections.IsConnected(conn.Id) && !AppServices.Core.Connections.IsConnected(conn.Id))
+            {
+                _ = ConnectAndOpenAsync(conn);
+                return;
+            }
+            _query.BindConnection(conn, keepSql: false);
+        }
+        _shell.SelectView("query");
+    }
+
+    void OpenTable(string connectionId, string table)
+    {
+        _connections.SetActiveTable(connectionId, table);
+        _ = _query.LoadTableDataAsync(connectionId, table, 0);
+        _shell.SelectView("data");
+    }
+
+    void PrevPage()
+    {
+        string key = _connections.ActiveTableKey;
+        int idx = key.IndexOf('|');
+        if (idx <= 0) return;
+        int next = Math.Max(0, _query.DataOffset - _query.DataPageSize);
+        _ = _query.LoadTableDataAsync(key[..idx], key[(idx + 1)..], next);
+    }
+
+    void NextPage()
+    {
+        string key = _connections.ActiveTableKey;
+        int idx = key.IndexOf('|');
+        if (idx <= 0) return;
+        int next = _query.DataOffset + _query.DataPageSize;
+        _ = _query.LoadTableDataAsync(key[..idx], key[(idx + 1)..], next);
+    }
+
+    void RefreshData()
+    {
+        string key = _connections.ActiveTableKey;
+        int idx = key.IndexOf('|');
+        if (idx <= 0) return;
+        _ = _query.LoadTableDataAsync(key[..idx], key[(idx + 1)..], _query.DataOffset);
+    }
+
+    void RunQuery() => _ = _query.ExecuteAsync();
+
+    void ToggleHistory()
+    {
+        _query.ToggleHistory();
+    }
+
+    void UseHistory(int index)
+    {
+        var items = _query.History;
+        if (index >= 0 && index < items.Count)
+        {
+            _query.UseHistorySql(items[index]);
+            _query.ShowHistory = false;
+        }
+    }
+
+    void SaveCurrentSql() => _query.SaveCurrentSql("查询 " + DateTime.Now.ToString("HH:mm:ss"));
+
+    void OnSqlInput(InputEvent e) => _query.SqlText = e.Value ?? string.Empty;
+
+    void OnSqlKeyDown(KeyEvent e)
+    {
+    }
+
+    record EditorTypeItem(string DbType, string Label, bool Active);
+
+    record TableItem(string Key, string Name, string Icon, string ConnectionId, string TableName, bool Active);
+
+    record ConnectionItem(string Id, string Label, bool Active, bool Connected, string ActionLabel, string Caret, IReadOnlyList<TableItem> Tables, bool IsEmptyHint)
+    {
+        public string Key => Id + "|root|" + (IsEmptyHint ? "hint" : "node");
+    }
+
+    record GridColumn(int Index, string Key, string Name);
+
+    record GridCell(int Column, string Text, bool IsNull)
+    {
+        public string Key => "c" + Column.ToString();
+    }
+
+    record GridRow(string Key, IReadOnlyList<GridCell> Cells);
+
+    record HistoryItem(int Index, string Key, string Meta, string Sql, int Ordinal);
+}

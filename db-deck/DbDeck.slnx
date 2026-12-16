@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DbDeck.Core/DbDeck.Core.csproj" />
+    <Project Path="src/DbDeck.App/DbDeck.App.csproj" />
+    <Project Path="src/AwAUI.Generators/AwAUI.Generators.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DbDeck.Core.Tests/DbDeck.Core.Tests.csproj" />
+    <Project Path="tests/DbDeck.App.HeadlessTests/DbDeck.App.HeadlessTests.csproj" />
+  </Folder>
+</Solution>
