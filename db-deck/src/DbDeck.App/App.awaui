@@ -1,5 +1,5 @@
 @* 根组件：Quasar 风格数据库工作台主壳（工具栏 + 侧边抽屉 + 内容区 + 状态栏 + 连接编辑模态框）。 *@
-<div class="@(_dark ? "q-layout q-layout--full td-app td-dark" : "q-layout q-layout--full td-app")">
+<div class="@RootClass" style="@RootStyle" data-corner-style="@CornerStyle">
     <div class="q-toolbar q-toolbar--primary td-titlebar">
         <div class="q-toolbar__title">
             <div class="td-logo">DB</div>
@@ -79,9 +79,17 @@
                     <div class="td-query-editor">
                         <div class="td-query-editor__toolbar">
                             <text class="td-muted">@_connectionLabel</text>
-                            <Button Class="q-btn q-btn--primary td-chip-btn" @onclick="RunQuery">▶ 执行</Button>
+                            <Button Class="@(_executeButtonClass + _executeDisabledClass)" @onclick="OnExecuteOrCancelClick" title="@_executeButtonTitle">@_executeButtonLabel</Button>
                             <Button Class="q-btn q-btn--secondary td-chip-btn" @onclick="ToggleHistory">历史记录</Button>
                             <Button Class="q-btn q-btn--secondary td-chip-btn" @onclick="SaveCurrentSql">保存 SQL</Button>
+                            @if (_query.IsCancelling)
+                            {
+                                <text class="td-exec-status td-exec-status--stopping" role="status" aria-label="正在停止">正在停止...</text>
+                            }
+                            else if (_query.IsExecuting)
+                            {
+                                <text class="td-exec-status td-exec-status--loading" role="status" aria-label="加载中">● 加载中...</text>
+                            }
                         </div>
                         <input class="td-query-editor__sql" value="@_query.SqlText" @oninput="OnSqlInput" @onkeydown="OnSqlKeyDown" />
                     </div>
@@ -168,12 +176,25 @@
                 <div class="td-data-view">
                     <div class="td-data-view__toolbar">
                         <text class="td-data-view__title">@_dataTitle</text>
-                        <Button Class="q-btn q-btn--secondary td-chip-btn" @onclick="PrevPage">上一页</Button>
-                        <Button Class="q-btn q-btn--secondary td-chip-btn" @onclick="NextPage">下一页</Button>
-                        <Button Class="q-btn q-btn--secondary td-chip-btn" @onclick="RefreshData">刷新</Button>
+                        @foreach (var size in _pageSizeOptions)
+                        {
+                            <Button Class="@(size.Selected ? "q-btn q-btn--primary td-chip-btn" : "q-btn q-btn--secondary td-chip-btn")" @key="size.Option" @onclick="() => OnDataPageSizeClick(size.Value)">@size.Label</Button>
+                        }
+                        <input class="td-page-size-custom" value="@CustomPageSizeText" placeholder="自定义行数" @oninput="OnCustomPageSizeInput" @onkeydown="OnCustomPageSizeKeyDown" />
+                        <Button Class="q-btn q-btn--secondary td-chip-btn" @onclick="ApplyCustomPageSize">确定</Button>
+                        <Button Class="@_firstPageClass" @onclick="FirstPage">首页</Button>
+                        <Button Class="@_prevPageClass" @onclick="PrevPage">上一页</Button>
+                        <text class="td-muted">@_dataPageLabel</text>
+                        <Button Class="@_nextPageClass" @onclick="NextPage">下一页</Button>
+                        <Button Class="@_lastPageClass" @onclick="LastPage">末页</Button>
+                        <Button Class="@_dataRefreshClass" @onclick="RefreshData">刷新</Button>
                     </div>
                     <div class="td-result-info">
                         <text>@_query.DataSummary</text>
+                        @if (_query.DataTotalRows >= 0)
+                        {
+                            <text class="td-muted">共 @_query.DataTotalRows 行</text>
+                        }
                         @if (!string.IsNullOrEmpty(_query.DataError))
                         {
                             <text class="td-result-error">@_query.DataError</text>
@@ -221,34 +242,241 @@
         }
         else if (_shell.ActiveView == "settings")
         {
-            <div class="td-content td-content--center">
-                <div class="q-card td-welcome">
-                    <text class="q-card__title">设置</text>
-                    <text class="q-card__subtitle">外观、编辑器与查询默认值</text>
-                    <div class="q-separator"></div>
-                    <div class="td-form">
-                        <div class="td-form__row">
-                            <text class="td-form__label">主题</text>
-                            <Button Class="@(_settings.Theme == "light" ? "q-btn q-btn--primary td-chip-btn" : "q-btn q-btn--secondary td-chip-btn")" @onclick='() => SetTheme("light")'>亮色</Button>
-                            <Button Class="@(_settings.Theme == "dark" ? "q-btn q-btn--primary td-chip-btn" : "q-btn q-btn--secondary td-chip-btn")" @onclick='() => SetTheme("dark")'>暗色</Button>
-                            <Button Class="@(_settings.Theme == "system" ? "q-btn q-btn--primary td-chip-btn" : "q-btn q-btn--secondary td-chip-btn")" @onclick='() => SetTheme("system")'>跟随系统</Button>
+            <div class="td-settings">
+                <div class="td-settings__title">
+                    <text class="td-settings__title-icon">⚙</text>
+                    <text>设置</text>
+                </div>
+                <div class="td-settings__layout">
+                    <div class="td-settings__nav">
+                        @foreach (var cat in _settingsCategories)
+                        {
+                            <Button Class="@(cat.Active ? "td-settings__cat td-settings__cat--active" : "td-settings__cat")" @key="cat.Key" @onclick='() => SelectSettingsCategory(cat.Key)'>@cat.Label</Button>
+                        }
+                    </div>
+                    <div class="td-settings__main">
+                        <div class="td-settings__search-wrap">
+                            <input class="td-settings__search" value="@SettingsSearch" placeholder="搜索设置" @oninput="OnSettingsSearchInput" />
                         </div>
-                        <div class="td-form__row">
-                            <text class="td-form__label">默认驱动</text>
-                            <text class="td-modal__line">@_settings.DefaultDriver</text>
-                        </div>
-                        <div class="td-form__row">
-                            <text class="td-form__label">编辑器字号</text>
-                            <Button Class="q-btn q-btn--secondary td-chip-btn" @onclick="DecreaseFont">−</Button>
-                            <text class="td-modal__line">@($"{_settings.FontSize:0} px")</text>
-                            <Button Class="q-btn q-btn--secondary td-chip-btn" @onclick="IncreaseFont">+</Button>
-                        </div>
-                        <div class="td-form__row">
-                            <text class="td-form__label">每页行数</text>
-                            <text class="td-modal__line">@_settings.DefaultPageSize</text>
+                        <div class="td-settings__scroll">
+                            <div class="td-settings__section">
+                                <div class="td-settings__top-grid">
+                                    <div class="td-settings__field">
+                                        <div class="td-settings__label-row">
+                                            <text class="td-settings__label">语言 / Language</text>
+                                        </div>
+                                        <div class="td-settings__select-wrap">
+                                            <div class="td-settings__select" @onclick="ToggleLocaleList">
+                                                <text class="td-settings__lang">@_localeCurrentFlag</text>
+                                                <text>@_localeCurrentLabel</text>
+                                            </div>
+                                            @if (OpenList == "locale")
+                                            {
+                                                <div class="td-settings__options">
+                                                    @foreach (var o in _localeOptions)
+                                                    {
+                                                        <div class="@(o.Active ? "td-settings__option td-settings__option--active" : "td-settings__option")" @key="o.Value" @onclick='() => SetLanguage(o.Value)'>
+                                                            <text class="td-settings__lang">@o.Flag</text>
+                                                            <text>@o.Label</text>
+                                                        </div>
+                                                    }
+                                                </div>
+                                            }
+                                        </div>
+                                    </div>
+                                    <div class="td-settings__field">
+                                        <div class="td-settings__label-row">
+                                            <text class="td-settings__label">配色主题</text>
+                                        </div>
+                                        <div class="td-settings__select-row">
+                                            <div class="td-settings__select" @onclick="TogglePaletteList">
+                                                <text class="td-settings__swatch" style="@($"background-color: {_paletteCurrentColor}")"></text>
+                                                <text>@_paletteCurrentLabel</text>
+                                            </div>
+                                            @if (_paletteIsCustom)
+                                            {
+                                                <Button Class="q-btn q-btn--secondary td-chip-btn" @onclick="ResetCustomUiColors">恢复默认</Button>
+                                            }
+                                        </div>
+                                        @if (OpenList == "palette")
+                                        {
+                                            <div class="td-settings__options">
+                                                @foreach (var p in _paletteOptions)
+                                                {
+                                                    <div class="@(p.Active ? "td-settings__option td-settings__option--active" : "td-settings__option")" @key="p.Value" @onclick='() => SetPalette(p.Value)'>
+                                                        <text class="td-settings__swatch" style="@($"background-color: {p.PreviewColor}")"></text>
+                                                        <text>@p.Label</text>
+                                                    </div>
+                                                }
+                                            </div>
+                                        }
+                                    </div>
+                                    <div class="td-settings__field">
+                                        <div class="td-settings__label-row">
+                                            <text class="td-settings__label">界面缩放</text>
+                                        </div>
+                                        <div class="td-settings__select-wrap">
+                                            <div class="td-settings__select" @onclick="ToggleScaleList">
+                                                <text>@_uiScaleLabel</text>
+                                            </div>
+                                            @if (OpenList == "scale")
+                                            {
+                                                <div class="td-settings__options">
+                                                    @foreach (var o in _scaleOptions)
+                                                    {
+                                                        <div class="@(o.Active ? "td-settings__option td-settings__option--active" : "td-settings__option")" @key="o.Value" @onclick='() => SetUiScale(o.Scale)'>
+                                                            <text>@o.Label</text>
+                                                        </div>
+                                                    }
+                                                </div>
+                                            }
+                                        </div>
+                                    </div>
+                                    @if (_paletteIsCustom)
+                                    {
+                                        <div class="td-settings__field">
+                                            <div class="td-settings__label-row td-settings__label-row--color">
+                                                <text class="td-settings__label--small">@(_dark ? "正在编辑：深色配色" : "正在编辑：浅色配色")</text>
+                                            </div>
+                                        </div>
+                                        @foreach (var c in _customColorRows)
+                                        {
+                                            <div class="td-settings__field" @key="c.Key">
+                                                <div class="td-settings__label-row td-settings__label-row--color">
+                                                    <text class="td-settings__label--small">@c.Label</text>
+                                                    <input class="td-settings__color-input" value="@c.Value" @oninput='(InputEvent e) => OnCustomColorInput(c.Key, e)' />
+                                                </div>
+                                            </div>
+                                        }
+                                    }
+                                </div>
+                                <div class="td-settings__item">
+                                    <div class="td-settings__item-text">
+                                        <text class="td-settings__label">字体平滑</text>
+                                        <text class="td-settings__desc">启用 macOS 风格的字体平滑渲染（抗锯齿）。部分屏幕上可能显得偏细或发虚。</text>
+                                    </div>
+                                    <Button Class="@(_settings.FontSmoothing ? "td-settings__switch td-settings__switch--on" : "td-settings__switch")" @onclick="ToggleFontSmoothing">@(_settings.FontSmoothing ? "开启" : "关闭")</Button>
+                                </div>
+                                <div class="td-settings__font-grid">
+                                    <div class="td-settings__field">
+                                        <div class="td-settings__label-row">
+                                            <text class="td-settings__label">界面字体</text>
+                                        </div>
+                                        <text class="td-settings__desc">用于顶部栏、标签页、侧边栏、弹窗等非编辑器界面。</text>
+                                        <div class="td-settings__select-wrap">
+                                            @{
+                                                var uiPicker = BuildUiFontPicker(SystemFonts);
+                                            }
+                                            <div class="td-settings__select td-settings__font-trigger" @onclick="ToggleUiFontList">
+                                                <text class="td-settings__font-label" style="@(uiPicker.SelectedRaw.Length > 0 ? $"font-family: {uiPicker.SelectedRaw}" : string.Empty)">@uiPicker.SelectedLabel</text>
+                                            </div>
+                                            @if (OpenList == "uiFont")
+                                            {
+                                                <div class="td-settings__options td-settings__font-options">
+                                                    <div class="td-settings__option-search-wrap">
+                                                        <input class="td-input td-settings__option-search" value="@UiFontSearch" placeholder="搜索字体..." @oninput="OnUiFontSearchInput" />
+                                                    </div>
+                                                    @if (uiPicker.Rows.Count == 0 && !uiPicker.CanSelectCustom)
+                                                    {
+                                                        <text class="td-settings__option-empty">未找到字体</text>
+                                                    }
+                                                    @foreach (var f in uiPicker.Rows)
+                                                    {
+                                                        <div class="@(f.Active ? "td-settings__option td-settings__option--active" : "td-settings__option")" @key="f.Key" @onclick='() => SetUiFont(f.Value)' title="@(f.Label == f.Value ? f.Value : f.Label + "\n" + f.Value)">
+                                                            <text class="td-settings__option-check">@(f.Active ? "✓" : "")</text>
+                                                            <text class="td-settings__font-option" style="@f.Style">@f.Label</text>
+                                                        </div>
+                                                    }
+                                                    @if (uiPicker.CanSelectCustom)
+                                                    {
+                                                        <div class="td-settings__option td-settings__option-custom" @onclick="SelectCustomUiFont" title="@uiPicker.CustomValue">
+                                                            <text class="td-settings__option-check"></text>
+                                                            <text class="td-settings__font-option" style="@($"font-family: {uiPicker.CustomValue}")">@($"使用“{AppFonts.ReadableFontFamily(uiPicker.CustomValue)}”")</text>
+                                                        </div>
+                                                    }
+                                                </div>
+                                            }
+                                        </div>
+                                    </div>
+                                    <div class="td-settings__field">
+                                        <div class="td-settings__label-row">
+                                            <text class="td-settings__label">查询结果网格字体</text>
+                                        </div>
+                                        <text class="td-settings__desc">用于查询结果、表数据、列标题和单元格内编辑器。</text>
+                                        <div class="td-settings__select-wrap">
+                                            @{
+                                                var tablePicker = BuildTableFontPicker(SystemFonts);
+                                            }
+                                            <div class="td-settings__select td-settings__font-trigger" @onclick="ToggleTableFontList">
+                                                <text class="td-settings__font-label" style="@(tablePicker.SelectedRaw.Length > 0 ? $"font-family: {tablePicker.SelectedRaw}" : string.Empty)">@tablePicker.SelectedLabel</text>
+                                            </div>
+                                            @if (OpenList == "tableFont")
+                                            {
+                                                <div class="td-settings__options td-settings__font-options">
+                                                    <div class="td-settings__option-search-wrap">
+                                                        <input class="td-input td-settings__option-search" value="@TableFontSearch" placeholder="搜索字体..." @oninput="OnTableFontSearchInput" />
+                                                    </div>
+                                                    @if (tablePicker.Rows.Count == 0 && !tablePicker.CanSelectCustom)
+                                                    {
+                                                        <text class="td-settings__option-empty">未找到字体</text>
+                                                    }
+                                                    @foreach (var f in tablePicker.Rows)
+                                                    {
+                                                        <div class="@(f.Active ? "td-settings__option td-settings__option--active" : "td-settings__option")" @key="f.Key" @onclick='() => SetTableFont(f.Value)' title="@(f.Label == f.Value ? f.Value : f.Label + "\n" + f.Value)">
+                                                            <text class="td-settings__option-check">@(f.Active ? "✓" : "")</text>
+                                                            <text class="td-settings__font-option" style="@f.Style">@f.Label</text>
+                                                        </div>
+                                                    }
+                                                    @if (tablePicker.CanSelectCustom)
+                                                    {
+                                                        <div class="td-settings__option td-settings__option-custom" @onclick="SelectCustomTableFont" title="@tablePicker.CustomValue">
+                                                            <text class="td-settings__option-check"></text>
+                                                            <text class="td-settings__font-option" style="@($"font-family: {tablePicker.CustomValue}")">@($"使用“{AppFonts.ReadableFontFamily(tablePicker.CustomValue)}”")</text>
+                                                        </div>
+                                                    }
+                                                </div>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="td-settings__theme-grid">
+                                    <div class="td-settings__group">
+                                        <text class="td-settings__label">主题</text>
+                                        <div class="td-settings__button-row">
+                                            <Button Class="@_themeLightClass" @onclick='() => SetTheme("light")'>亮色</Button>
+                                            <Button Class="@_themeDarkClass" @onclick='() => SetTheme("dark")'>暗色</Button>
+                                            <Button Class="@_themeSystemClass" @onclick='() => SetTheme("system")'>跟随系统</Button>
+                                        </div>
+                                    </div>
+                                    <div class="td-settings__group">
+                                        <text class="td-settings__label">圆角样式</text>
+                                        <div class="td-settings__button-row">
+                                            <Button Class="@_cornerNoneClass" style="@_cornerNoneStyle" @onclick='() => SetCornerStyle("none")'>无圆角</Button>
+                                            <Button Class="@_cornerSmallClass" style="@_cornerSmallStyle" @onclick='() => SetCornerStyle("small")'>小圆角</Button>
+                                            <Button Class="@_cornerLargeClass" style="@_cornerLargeStyle" @onclick='() => SetCornerStyle("large")'>大圆角</Button>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="td-settings__transfer">
+                                    <div class="td-settings__transfer-text">
+                                        <text class="td-settings__label">配置导入与导出</text>
+                                        <text class="td-settings__desc">导出应用设置到文件进行配置备份，或从备份文件恢复配置。</text>
+                                    </div>
+                                    <div class="td-settings__transfer-actions">
+                                        <Button Class="q-btn q-btn--secondary td-chip-btn" @onclick='() => _ = ExportSettingsAsync()'>导出</Button>
+                                        <Button Class="q-btn q-btn--secondary td-chip-btn" @onclick='() => _ = ImportSettingsAsync()'>导入</Button>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
-                    <text class="td-muted">状态目录：@_stateDir</text>
+                </div>
+                <div class="td-settings__footer">
+                    <Button Class="td-settings__action" @onclick="ResetDefaults">恢复默认</Button>
+                    <div class="td-settings__spacer"></div>
+                    <Button Class="td-settings__action" @onclick="CloseSettings">关闭</Button>
+                    <Button Class="td-settings__action td-settings__action--disabled">应用</Button>
+                    <Button Class="td-settings__action td-settings__action--primary" @onclick="ApplyAndCloseSettings">应用并关闭</Button>
                 </div>
             </div>
         }
@@ -263,7 +491,7 @@
                     <div class="td-chips">
                         <text class="q-chip q-chip--positive">NativeAOT</text>
                         <text class="q-chip q-chip--info">AwAUI</text>
-                        <text class="q-chip q-chip--warning">SQLite 驱动</text>
+                        <text class="q-chip q-chip--warning">SQLite / MySQL / Redis 驱动</text>
                     </div>
                     <div class="td-welcome__actions">
                         <Button Class="q-btn q-btn--primary" @onclick="NewConnection">新建连接</Button>
@@ -281,68 +509,651 @@
 
     @if (_editor.IsOpen)
     {
-        <div class="td-modal">
-            <div class="q-card td-modal__card">
-                <text class="q-card__title">@(string.IsNullOrEmpty(_editor.EditingId) ? "新建连接" : "编辑连接")</text>
-                <text class="q-card__subtitle">连接密码经本地密钥加密后保存在 SQLite 状态库；未勾选保存时不落盘。</text>
-                <div class="q-separator"></div>
-                <div class="td-form">
-                    <div class="td-form__row">
-                        <text class="td-form__label">连接类型</text>
-                        <div class="td-type-list">
-                            @foreach (var t in _editorTypes)
+        @if (_editor.DialogStep == "select")
+        {
+            <div class="td-modal">
+                <div class="q-card td-modal__card td-conn-dialog td-conn-dialog--picker">
+                    <div class="td-picker__toolbar">
+                        <div class="td-picker__views">
+                            <Button Class="@(_editor.PickerView == "icon" ? "q-btn td-chip-btn td-picker__view td-picker__view--active" : "q-btn td-chip-btn td-picker__view")" title="图标视图" @onclick='() => SetEditorPickerView("icon")'>▦</Button>
+                            <Button Class="@(_editor.PickerView == "list" ? "q-btn td-chip-btn td-picker__view td-picker__view--active" : "q-btn td-chip-btn td-picker__view")" title="列表视图" @onclick='() => SetEditorPickerView("list")'>☰</Button>
+                        </div>
+                        <input class="td-input td-picker__search" value="@_editor.PickerSearch" placeholder="搜索数据库类型" @oninput="OnEditorPickerSearchInput" />
+                        <Button Class="q-btn q-btn--secondary td-chip-btn" title="JDBC 连接（暂未实现）">JDBC 连接</Button>
+                        <Button Class="q-btn q-btn--flat td-chip-btn td-conn-dialog__close" title="关闭" @onclick="CancelEditor">✕</Button>
+                    </div>
+                    <div class="td-picker__body">
+                        <div class="td-picker__nav">
+                            @foreach (var cat in _editorCategories)
                             {
-                                <Button Class="@(t.Active ? "q-btn td-type-chip td-type-chip--active" : "q-btn td-type-chip")" @key="t.DbType" @onclick='() => ChooseType(t.DbType)'>@t.Label</Button>
+                                <Button Class="@(cat.Active ? "q-btn td-settings__cat td-settings__cat--active" : "q-btn td-settings__cat")" @key="cat.Key" @onclick='() => SelectEditorCategory(cat.Key)'>@cat.Title</Button>
+                            }
+                        </div>
+                        <div class="td-picker__results">
+                            @if (!_editorPickerHasResults)
+                            {
+                                <div class="td-picker__empty">
+                                    <text class="td-picker__empty-title">@(_editorPickerIsFavorites ? "暂无常用数据库" : "没有匹配的数据库")</text>
+                                    @if (_editorPickerIsFavorites)
+                                    {
+                                        <text class="td-muted">点击数据库旁的星标将其添加到常用</text>
+                                    }
+                                </div>
+                            }
+                            else
+                            {
+                                @if (!string.IsNullOrEmpty(_editor.PickerSearch.Trim()))
+                                {
+                                    <text class="td-picker__heading" @key="@($"ed-heading-search")">搜索结果</text>
+                                }
+                                @foreach (var section in _editorPickerSections)
+                                {
+                                    @if (!string.IsNullOrEmpty(_editor.PickerSearch.Trim()))
+                                    {
+                                        <text class="td-picker__section-title" @key="@($"sec-{section.Key}")">@section.Title</text>
+                                    }
+                                    @if (_editor.PickerView == "list")
+                                    {
+                                        <div class="td-picker__list" @key="@($"list-{section.Key}")">
+                                            @foreach (var opt in section.Options)
+                                            {
+                                                <div class="td-picker__row-wrap" @key="@($"{section.Key}:{opt.DbType}")">
+                                                    <div class="@(opt.Selected ? "td-picker__row td-picker__row--selected" : "td-picker__row")" @key="@($"row")" @onclick='() => SelectEditorDbType(opt.DbType)'>
+                                                        <text class="td-picker__icon td-picker__icon--sm">@opt.DbType.Substring(0, 1).ToUpperInvariant()</text>
+                                                        <text class="td-picker__label">@opt.Label</text>
+                                                        @if (!string.IsNullOrEmpty(_editor.PickerSearch.Trim()) && !_editorPickerIsFavorites)
+                                                        {
+                                                            <text class="td-muted">@ConnectionEditorStore.PickerCategoryTitle(opt.Category)</text>
+                                                        }
+                                                    </div>
+                                                    <Button Class="@(opt.Favorite ? "q-btn td-chip-btn td-picker__star td-picker__star--on" : "q-btn td-chip-btn td-picker__star")" title="收藏" @key="@($"star")" @onclick='() => ToggleEditorFavorite(opt.DbType)'>@(opt.Favorite ? "★" : "☆")</Button>
+                                                </div>
+                                            }
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="td-picker__grid" @key="@($"grid-{section.Key}")">
+                                            @foreach (var opt in section.Options)
+                                            {
+                                                <div class="td-picker__tile-wrap" @key="@($"{section.Key}:{opt.DbType}")">
+                                                    <div class="@(opt.Selected ? "td-picker__tile td-picker__tile--selected" : "td-picker__tile")" @key="@($"tile")" @onclick='() => SelectEditorDbType(opt.DbType)'>
+                                                        <text class="td-picker__icon">@opt.DbType.Substring(0, 1).ToUpperInvariant()</text>
+                                                        <text class="td-picker__label">@opt.Label</text>
+                                                    </div>
+                                                    <Button Class="@(opt.Favorite ? "q-btn td-chip-btn td-picker__star td-picker__star--on" : "q-btn td-chip-btn td-picker__star")" title="收藏" @key="@($"star")" @onclick='() => ToggleEditorFavorite(opt.DbType)'>@(opt.Favorite ? "★" : "☆")</Button>
+                                                </div>
+                                            }
+                                        </div>
+                                    }
+                                }
                             }
                         </div>
                     </div>
-                    <div class="td-form__row">
-                        <text class="td-form__label">名称</text>
-                        <input class="td-input" value="@_editor.Name" placeholder="可选，默认使用连接串" @oninput="OnEditorNameInput" />
+                    <div class="td-modal__footer">
+                        <text class="td-muted">已选择: @_editorSelectedTypeLabel</text>
+                        <div class="td-modal__footer-right">
+                            <Button Class="@(_editorPickerHasResults ? "q-btn q-btn--primary td-chip-btn" : "q-btn q-btn--primary td-chip-btn td-btn-disabled")" @onclick='() => EditorTypeNext()'>下一步</Button>
+                        </div>
                     </div>
-                    @if (!_editorIsFileDb)
-                    {
-                        <div class="td-form__row">
-                            <text class="td-form__label">主机</text>
-                            <input class="td-input" value="@_editor.Host" placeholder="127.0.0.1" @oninput="OnEditorHostInput" />
-                        </div>
-                        <div class="td-form__row">
-                            <text class="td-form__label">端口</text>
-                            <input class="td-input" value="@_editor.PortText" @oninput="OnEditorPortInput" />
-                        </div>
-                        <div class="td-form__row">
-                            <text class="td-form__label">用户名</text>
-                            <input class="td-input" value="@_editor.Username" @oninput="OnEditorUserInput" />
-                        </div>
-                        <div class="td-form__row">
-                            <text class="td-form__label">密码</text>
-                            <input class="td-input" type="password" value="@_editor.Password" @oninput="OnEditorPasswordInput" />
-                        </div>
-                    }
-                    <div class="td-form__row">
-                        <text class="td-form__label">@(_editorIsFileDb ? "文件路径" : "数据库")</text>
-                        <input class="td-input" value="@_editor.Database" placeholder="@(_editorIsFileDb ? "例如 C:\\data\\app.db" : "数据库名")" @oninput="OnEditorDatabaseInput" />
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="td-modal">
+                <div class="q-card td-modal__card td-conn-dialog td-conn-dialog--config">
+                    <div class="td-conn-dialog__head">
+                        <text class="q-card__title">@_editorTitle</text>
+                        <Button Class="q-btn q-btn--flat td-chip-btn td-conn-dialog__close" title="关闭" @onclick="CancelEditor">✕</Button>
                     </div>
-                    <div class="td-form__row">
-                        <text class="td-form__label">凭据</text>
-                        <Button Class="@(_editor.SavePassword ? "q-btn q-btn--primary td-chip-btn" : "q-btn q-btn--secondary td-chip-btn")" @onclick="ToggleSavePassword">@(_editor.SavePassword ? "☑ 保存密码" : "☐ 保存密码")</Button>
+                    <div class="q-tabs td-conn-dialog__tabs">
+                        @foreach (var tab in _editorTabs)
+                        {
+                            <div class="@(tab.Active ? "q-tab q-tab--active td-conn-tab" : "q-tab td-conn-tab")" @key="tab.Key" @onclick='() => SetEditorTab(tab.Key)'>
+                                <text class="q-tab__label">@tab.Label</text>
+                            </div>
+                        }
+                    </div>
+                    <div class="td-conn-dialog__content">
+                        @if (_editor.ConfigTab == "connection")
+                        {
+                            <div class="td-cform">
+                                <div class="td-cform__row td-cform__row--wide">
+                                    <text class="td-cform__label">URL（可选）</text>
+                                    <div class="td-cform__content td-cform__inline">
+                                        <input class="td-input" value="@_editor.ConnectionUrlInput" placeholder="@_editorUrlPlaceholder" @oninput="OnEditorConnectionUrlInput" />
+                                        <Button Class="@(string.IsNullOrWhiteSpace(_editor.ConnectionUrlInput) ? "q-btn q-btn--secondary td-chip-btn td-btn-disabled" : "q-btn q-btn--secondary td-chip-btn")" @onclick="ApplyEditorConnectionUrl">解析连接 URL</Button>
+                                    </div>
+                                </div>
+                                @if (!string.IsNullOrEmpty(_editorUrlPreview))
+                                {
+                                    <div class="td-cform__row td-cform__row--wide">
+                                        <text class="td-cform__label">生成的连接 URL</text>
+                                        <div class="td-cform__content td-cform__inline">
+                                            <text class="td-input td-cform__readonly">@_editorUrlPreview</text>
+                                            <Button Class="q-btn q-btn--secondary td-chip-btn" @onclick="CopyEditorUrl">复制</Button>
+                                        </div>
+                                    </div>
+                                }
+                                <div class="td-cform__row td-cform__row--wide">
+                                    <text class="td-cform__label">名称</text>
+                                    <div class="td-cform__content">
+                                        <input class="td-input td-cform__input" value="@_editor.Name" placeholder="连接名称，留空则自动生成" @oninput="OnEditorNameInput" />
+                                    </div>
+                                </div>
+                                <div class="td-cform__row td-cform__row--wide">
+                                    <text class="td-cform__label">类型</text>
+                                    <div class="td-cform__content td-cform__inline">
+                                        <Button Class="q-btn q-btn--secondary td-chip-btn td-conn-type-btn" @onclick="EditorBackToPicker">
+                                            <text class="td-conn-type-btn__dot">@_editor.DbType.Substring(0, 1).ToUpperInvariant()</text>
+                                            <text>@_editorSelectedTypeLabel</text>
+                                            <text class="td-muted">✎</text>
+                                        </Button>
+                                    </div>
+                                </div>
+                                <div class="td-cform__row td-cform__row--wide">
+                                    <text class="td-cform__label">颜色</text>
+                                    <div class="td-cform__content td-cform__inline">
+                                        @foreach (var c in _editorColorOptions)
+                                        {
+                                            <Button Class="@(string.Equals(_editor.Color ?? string.Empty, c.Value, StringComparison.OrdinalIgnoreCase) ? "q-btn td-conn-color td-conn-color--active" : "q-btn td-conn-color")" @key="@($"color-{c.Key}")" title="@c.Label" style="@c.Style" @onclick='() => SetEditorColor(c.Value)'></Button>
+                                        }
+                                    </div>
+                                </div>
+                                @if (_editorIsFileDb)
+                                {
+                                    <div class="td-cform__row td-cform__row--wide">
+                                        <text class="td-cform__label">文件路径</text>
+                                        <div class="td-cform__content td-cform__inline">
+                                            <input class="td-input td-cform__input" value="@_editor.Database" placeholder="@_editorFilePlaceholder" @oninput="OnEditorDatabaseInput" />
+                                            <Button Class="q-btn q-btn--secondary td-chip-btn" title="浏览文件（暂未实现）">浏览</Button>
+                                        </div>
+                                    </div>
+                                    <div class="td-cform__row td-cform__row--wide">
+                                        <text class="td-cform__label"></text>
+                                        <div class="td-cform__content">
+                                            <text class="td-form__hint">输入 :memory: 可创建 SQLite 或 DuckDB 内存数据库。</text>
+                                        </div>
+                                    </div>
+                                    @if (_editorIsSqlite)
+                                    {
+                                        <div class="td-cform__row td-cform__row--wide">
+                                            <text class="td-cform__label">SQLite 加密密码</text>
+                                            <div class="td-cform__content">
+                                                <input class="td-input td-cform__input" type="password" value="@_editor.SqliteCipherKey" placeholder="未加密 SQLite 留空" @oninput="OnEditorSqliteCipherInput" />
+                                            </div>
+                                        </div>
+                                        <div class="td-cform__row td-cform__row--wide">
+                                            <text class="td-cform__label">SQLite 扩展库</text>
+                                            <div class="td-cform__content">
+                                                <input class="td-input td-cform__input" value="@_editor.SqliteExtensions" placeholder="路径|入口函数（每行一个）" @oninput="OnEditorSqliteExtensionsInput" />
+                                                <text class="td-form__hint">每行一个 .dylib/.so/.dll（DbDeck 暂仅保存，连接时不加载）。</text>
+                                            </div>
+                                        </div>
+                                    }
+                                    <div class="td-cform__row td-cform__row--wide">
+                                        <text class="td-cform__label">保存密码</text>
+                                        <div class="td-cform__content">
+                                            <Button Class="@(_editor.SavePassword ? "q-btn td-checkbox td-checkbox--on" : "q-btn td-checkbox")" @onclick="ToggleSavePassword">@(_editor.SavePassword ? "☑ 保存密码" : "☐ 保存密码")</Button>
+                                            <text class="td-form__hint">@(_editor.SavePassword ? "密码将被保存，后续连接无需再次输入。" : "密码仅在本次运行期间保留，退出应用后清除。")</text>
+                                        </div>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="td-cform__row td-cform__row--wide">
+                                        <text class="td-cform__label">主机 / 端口</text>
+                                        <div class="td-cform__content td-cform__hostport">
+                                            <input class="td-input td-cform__input td-cform__host" value="@_editor.Host" placeholder="127.0.0.1" @oninput="OnEditorHostInput" />
+                                            <input class="td-input td-cform__input td-cform__port" value="@_editor.PortText" placeholder="端口" @oninput="OnEditorPortInput" />
+                                        </div>
+                                    </div>
+                                    <div class="td-cform__row td-cform__row--wide">
+                                        <text class="td-cform__label">用户名</text>
+                                        <div class="td-cform__content">
+                                            <input class="td-input td-cform__input" value="@_editor.Username" placeholder="用户名" @oninput="OnEditorUserInput" />
+                                        </div>
+                                    </div>
+                                    <div class="td-cform__row td-cform__row--wide">
+                                        <text class="td-cform__label">密码</text>
+                                        <div class="td-cform__content">
+                                            <input class="td-input td-cform__input" type="password" value="@_editor.Password" placeholder="密码" @oninput="OnEditorPasswordInput" />
+                                        </div>
+                                    </div>
+                                    <div class="td-cform__row td-cform__row--wide">
+                                        <text class="td-cform__label">保存密码</text>
+                                        <div class="td-cform__content">
+                                            <Button Class="@(_editor.SavePassword ? "q-btn td-checkbox td-checkbox--on" : "q-btn td-checkbox")" @onclick="ToggleSavePassword">@(_editor.SavePassword ? "☑ 保存密码" : "☐ 保存密码")</Button>
+                                            <text class="td-form__hint">@(_editor.SavePassword ? "密码将被保存，后续连接无需再次输入。" : "密码仅在本次运行期间保留，退出应用后清除。")</text>
+                                        </div>
+                                    </div>
+                                    <div class="td-cform__row td-cform__row--wide">
+                                        <text class="td-cform__label">@(_editorIsRedis ? "数据库编号" : "数据库")</text>
+                                        <div class="td-cform__content">
+                                            <input class="td-input td-cform__input" value="@_editor.Database" placeholder="@(_editorIsRedis ? "库编号，如 0（可留空默认 0）" : "可选")" @oninput="OnEditorDatabaseInput" />
+                                        </div>
+                                    </div>
+                                }
+                                <div class="td-cform__row td-cform__row--wide">
+                                    <text class="td-cform__label">URL 参数</text>
+                                    <div class="td-cform__content">
+                                        <input class="td-input td-cform__input" value="@_editor.UrlParams" placeholder="例如 sslmode=require&amp;charset=utf8mb4" @oninput="OnEditorUrlParamsInput" />
+                                    </div>
+                                </div>
+                                <div class="td-cform__row td-cform__row--wide">
+                                    <text class="td-cform__label">备注</text>
+                                    <div class="td-cform__content td-cform__inline">
+                                        <input class="td-input td-cform__input" value="@_editor.Note" placeholder="请勿在备注中明文保存密码" @oninput="OnEditorNoteInput" />
+                                        <Button Class="@(_editor.ShowNote ? "q-btn td-checkbox td-checkbox--on" : "q-btn td-checkbox")" title="在连接列表中显示备注" @onclick="ToggleEditorShowNote">@(_editor.ShowNote ? "☑ 显示" : "☐ 显示")</Button>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                        @if (_editor.ConfigTab == "tls")
+                        {
+                            <div class="td-cform td-cform--tls">
+                                @if (_editorIsMysql)
+                                {
+                                    <div class="td-cform__row td-cform__row--wide">
+                                        <text class="td-cform__label">TLS 模式</text>
+                                        <div class="td-cform__content td-cform__inline">
+                                            <div class="td-cform__select-wrap">
+                                                <div class="td-settings__select" @onclick='() => ToggleEditorDropdown("mysqlTls")'>
+                                                    <text class="td-settings__font-label">@_editorMysqlTlsLabel</text>
+                                                    <text class="td-muted">▾</text>
+                                                </div>
+                                                @if (OpenList == "mysqlTls")
+                                                {
+                                                    <div class="td-settings__options td-cform__options">
+                                                        @foreach (var o in _editorMysqlTlsOptions)
+                                                        {
+                                                            <div class="@(o.Active ? "td-settings__option td-settings__option--active" : "td-settings__option")" @key="o.Value" @onclick='() => SetEditorMysqlTlsMode(o.Value)'>
+                                                                <text>@o.Label</text>
+                                                            </div>
+                                                        }
+                                                    </div>
+                                                }
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="td-cform__row td-cform__row--wide">
+                                        <text class="td-cform__label">CA 证书</text>
+                                        <div class="td-cform__content">
+                                            <div class="td-cform__inline">
+                                                <input class="td-input td-cform__input" value="@_editor.CaCertPath" placeholder="可选，例如 ~/.yandex/RootCA.crt" @oninput="OnEditorCaCertInput" />
+                                                <Button Class="q-btn q-btn--secondary td-chip-btn" title="选择证书（暂未实现）">浏览</Button>
+                                            </div>
+                                            <text class="td-form__hint">服务端证书由私有 CA 签发时，Verify CA / Verify Identity 模式需要填写。</text>
+                                        </div>
+                                    </div>
+                                    <div class="td-cform__row td-cform__row--wide">
+                                        <text class="td-cform__label">客户端认证</text>
+                                        <div class="td-cform__content">
+                                            <input class="td-input td-cform__input" value="@_editor.ClientCertPath" placeholder="/path/to/client.crt" @oninput="OnEditorClientCertInput" />
+                                            <text class="td-form__hint">客户端证书</text>
+                                            <input class="td-input td-cform__input" value="@_editor.ClientKeyPath" placeholder="/path/to/client.key" @oninput="OnEditorClientKeyInput" />
+                                            <text class="td-form__hint">客户端私钥</text>
+                                            <text class="td-form__hint">MySQL 要求 mTLS 时，客户端证书和私钥必须一起填写。</text>
+                                        </div>
+                                    </div>
+                                    <div class="td-cform__row td-cform__row--wide">
+                                        <text class="td-cform__label">明文密码认证</text>
+                                        <div class="td-cform__content">
+                                            <Button Class="@(_editor.MysqlCleartextPasswordAuth ? "q-btn td-checkbox td-checkbox--on" : "q-btn td-checkbox")" @onclick="ToggleEditorMysqlCleartext">@(_editor.MysqlCleartextPasswordAuth ? "☑ 开启" : "☐ 关闭")</Button>
+                                            <text class="td-form__hint">仅在 MySQL 服务端要求明文密码认证插件时开启。</text>
+                                        </div>
+                                    </div>
+                                }
+                                @if (_editorIsPostgres)
+                                {
+                                    <div class="td-cform__row td-cform__row--wide">
+                                        <text class="td-cform__label">TLS 模式</text>
+                                        <div class="td-cform__content td-cform__inline">
+                                            <div class="td-cform__select-wrap">
+                                                <div class="td-settings__select" @onclick='() => ToggleEditorDropdown("pgTls")'>
+                                                    <text class="td-settings__font-label">@_editorPostgresTlsLabel</text>
+                                                    <text class="td-muted">▾</text>
+                                                </div>
+                                                @if (OpenList == "pgTls")
+                                                {
+                                                    <div class="td-settings__options td-cform__options">
+                                                        @foreach (var o in _editorPostgresTlsOptions)
+                                                        {
+                                                            <div class="@(o.Active ? "td-settings__option td-settings__option--active" : "td-settings__option")" @key="o.Value" @onclick='() => SetEditorPostgresTlsMode(o.Value)'>
+                                                                <text>@o.Label</text>
+                                                            </div>
+                                                        }
+                                                    </div>
+                                                }
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="td-cform__row td-cform__row--wide">
+                                        <text class="td-cform__label">旧版 TLS 兼容</text>
+                                        <div class="td-cform__content">
+                                            <Button Class="@(_editor.PostgresLegacyTls ? "q-btn td-checkbox td-checkbox--on" : "q-btn td-checkbox")" @onclick="ToggleEditorLegacyTls">@(_editor.PostgresLegacyTls ? "☑ 开启" : "☐ 关闭")</Button>
+                                            <text class="td-form__hint">兼容仅支持 TLS 1.2 静态 RSA 密钥交换的服务器。安全性低于默认模式，请仅在无法升级服务端 TLS 配置时启用。</text>
+                                        </div>
+                                    </div>
+                                    <div class="td-cform__row td-cform__row--wide">
+                                        <text class="td-cform__label">服务端 CA</text>
+                                        <div class="td-cform__content">
+                                            <div class="td-cform__inline">
+                                                <input class="td-input td-cform__input" value="@_editor.CaCertPath" placeholder="/path/to/ca.crt" @oninput="OnEditorCaCertInput" />
+                                                <Button Class="q-btn q-btn--secondary td-chip-btn" title="选择 CA 证书（暂未实现）">浏览</Button>
+                                            </div>
+                                            <text class="td-form__hint">服务端证书由私有 CA 签发时，在 verify-ca 或 verify-full 模式下填写。</text>
+                                        </div>
+                                    </div>
+                                    <div class="td-cform__row td-cform__row--wide">
+                                        <text class="td-cform__label">客户端认证</text>
+                                        <div class="td-cform__content">
+                                            <input class="td-input td-cform__input" value="@_editor.ClientCertPath" placeholder="/path/to/client.crt" @oninput="OnEditorClientCertInput" />
+                                            <text class="td-form__hint">客户端证书</text>
+                                            <input class="td-input td-cform__input" value="@_editor.ClientKeyPath" placeholder="/path/to/client.key" @oninput="OnEditorClientKeyInput" />
+                                            <text class="td-form__hint">客户端私钥</text>
+                                            <text class="td-form__hint">PostgreSQL 要求 mTLS 时，客户端证书和私钥必须一起填写。</text>
+                                        </div>
+                                    </div>
+                                }
+                                @if (_editorIsRedis)
+                                {
+                                    <div class="td-cform__row td-cform__row--wide">
+                                        <text class="td-cform__label">SSL/TLS</text>
+                                        <div class="td-cform__content">
+                                            <Button Class="@(_editor.TlsEnabled ? "q-btn td-checkbox td-checkbox--on" : "q-btn td-checkbox")" @onclick="ToggleEditorTls">@(_editor.TlsEnabled ? "☑ 启用加密连接" : "☐ 启用加密连接")</Button>
+                                        </div>
+                                    </div>
+                                    <div class="td-cform__row td-cform__row--wide">
+                                        <text class="td-cform__label">跳过证书验证</text>
+                                        <div class="td-cform__content">
+                                            <Button Class="@(_editor.RedisTlsInsecure ? "q-btn td-checkbox td-checkbox--on" : "q-btn td-checkbox")" @onclick="ToggleEditorRedisInsecure">@(_editor.RedisTlsInsecure ? "☑ 开启" : "☐ 关闭")</Button>
+                                            <text class="td-form__hint">等价于 redis-cli --tls --insecure，适用于自签名证书或私有 CA。</text>
+                                        </div>
+                                    </div>
+                                    <div class="td-cform__row td-cform__row--wide">
+                                        <text class="td-cform__label">CA 证书（可选）</text>
+                                        <div class="td-cform__content">
+                                            <input class="td-input td-cform__input" value="@_editor.CaCertPath" placeholder="PEM 格式 CA 证书路径" @oninput="OnEditorCaCertInput" />
+                                        </div>
+                                    </div>
+                                    <div class="td-cform__row td-cform__row--wide">
+                                        <text class="td-cform__label">客户端证书（可选）</text>
+                                        <div class="td-cform__content">
+                                            <input class="td-input td-cform__input" value="@_editor.ClientCertPath" placeholder="/path/to/client.crt" @oninput="OnEditorClientCertInput" />
+                                        </div>
+                                    </div>
+                                    <div class="td-cform__row td-cform__row--wide">
+                                        <text class="td-cform__label">客户端私钥（可选）</text>
+                                        <div class="td-cform__content">
+                                            <input class="td-input td-cform__input" value="@_editor.ClientKeyPath" placeholder="/path/to/client.key" @oninput="OnEditorClientKeyInput" />
+                                            <text class="td-form__hint">CA 证书留空时使用系统信任库；服务端要求双向认证（tls-auth-clients yes）时，请同时配置客户端证书和私钥。</text>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        }
+                        @if (_editor.ConfigTab == "transport")
+                        {
+                            <div class="td-cform">
+                                <div class="td-cform__row td-cform__row--wide">
+                                    <text class="td-cform__label">隧道/代理层级</text>
+                                    <div class="td-cform__content td-transport">
+                                        <div class="@(_editor.SshEnabled ? "td-transport__layer td-transport__layer--on" : "td-transport__layer")">
+                                            <Button Class="@(_editor.SshEnabled ? "q-btn td-checkbox td-checkbox--on" : "q-btn td-checkbox")" @onclick="ToggleEditorSshEnabled">@(_editor.SshEnabled ? "☑" : "☐")</Button>
+                                            <text class="td-transport__name">@(string.IsNullOrWhiteSpace(_editor.SshHost) ? "第 1 层 · SSH" : $"第 1 层 · SSH · {_editor.SshHost}")</text>
+                                            <Button Class="q-btn q-btn--flat td-chip-btn td-btn-disabled" title="暂不支持">上移</Button>
+                                            <Button Class="q-btn q-btn--flat td-chip-btn td-btn-disabled" title="暂不支持">下移</Button>
+                                        </div>
+                                        <div class="td-transport__actions">
+                                            <Button Class="q-btn q-btn--secondary td-chip-btn" @onclick="ToggleEditorSshEnabled">@(_editor.SshEnabled ? "移除 SSH 层" : "添加 SSH 层")</Button>
+                                            <Button Class="q-btn q-btn--secondary td-chip-btn td-btn-disabled" title="暂未实现">代理</Button>
+                                            <Button Class="q-btn q-btn--secondary td-chip-btn td-btn-disabled" title="暂未实现">HTTP 隧道</Button>
+                                        </div>
+                                        @if (_editor.SshEnabled)
+                                        {
+                                            <div class="td-cform__inline">
+                                                <text class="td-cform__sublabel">隧道档案</text>
+                                                <Button Class="q-btn q-btn--secondary td-chip-btn td-btn-disabled">自定义（仅此连接）</Button>
+                                                <Button Class="q-btn q-btn--secondary td-chip-btn td-btn-disabled">类型：SSH</Button>
+                                            </div>
+                                            <div class="td-cform__inline">
+                                                <text class="td-cform__sublabel td-cform__sublabel--top">连接层名称</text>
+                                                <input class="td-input" value="@_editor.SshLayerName" placeholder="堡垒机、跳板机、生产网关" @oninput="OnEditorSshLayerNameInput" />
+                                            </div>
+                                            <div class="td-cform__inline">
+                                                <text class="td-cform__sublabel td-cform__sublabel--top">SSH 主机</text>
+                                                <input class="td-input td-cform__host" placeholder="ssh.example.com 或 ~/.ssh/config 中的别名" value="@_editor.SshHost" @oninput="OnEditorSshHostInput" />
+                                                <input class="td-input td-cform__sshport" placeholder="22" value="@_editor.SshPortText" @oninput="OnEditorSshPortInput" />
+                                            </div>
+                                            <div class="td-cform__inline">
+                                                <text class="td-cform__sublabel">SSH 用户</text>
+                                                <input class="td-input" placeholder="root" value="@_editor.SshUsername" @oninput="OnEditorSshUserInput" />
+                                            </div>
+                                            <div class="td-cform__inline">
+                                                <text class="td-cform__sublabel">登录方式</text>
+                                                <div class="td-cform__select-wrap">
+                                                    <div class="td-settings__select" @onclick='() => ToggleEditorDropdown("sshAuth")'>
+                                                        <text class="td-settings__font-label">@_editorSshAuthLabel</text>
+                                                        <text class="td-muted">▾</text>
+                                                    </div>
+                                                    @if (OpenList == "sshAuth")
+                                                    {
+                                                        <div class="td-settings__options td-cform__options">
+                                                            @foreach (var o in _editorSshAuthOptions)
+                                                            {
+                                                                <div class="@(o.Active ? "td-settings__option td-settings__option--active" : "td-settings__option")" @key="o.Value" @onclick='() => SelectEditorSshAuth(o.Value)'>
+                                                                    <text>@o.Label</text>
+                                                                </div>
+                                                            }
+                                                        </div>
+                                                    }
+                                                </div>
+                                            </div>
+                                            @if (_editor.SshAuthMethod == "key" || _editor.SshAuthMethod == "key+password")
+                                            {
+                                                <div class="td-cform__inline">
+                                                    <text class="td-cform__sublabel">密钥路径</text>
+                                                    <input class="td-input" placeholder="~/.ssh/id_rsa" value="@_editor.SshPrivateKeyPath" @oninput="OnEditorSshKeyPathInput" />
+                                                    <Button Class="q-btn q-btn--secondary td-chip-btn" title="浏览文件（暂未实现）">浏览</Button>
+                                                </div>
+                                                <div class="td-cform__inline">
+                                                    <text class="td-cform__sublabel">密钥密码</text>
+                                                    <input class="td-input" type="password" placeholder="密钥未加密则留空" value="@_editor.SshPassphrase" @oninput="OnEditorSshPassphraseInput" />
+                                                </div>
+                                            }
+                                            @if (_editor.SshAuthMethod == "password" || _editor.SshAuthMethod == "key+password")
+                                            {
+                                                <div class="td-cform__inline">
+                                                    <text class="td-cform__sublabel">SSH 密码</text>
+                                                    <input class="td-input" type="password" placeholder="留空则使用密钥" value="@_editor.SshPassword" @oninput="OnEditorSshPasswordInput" />
+                                                </div>
+                                            }
+                                            @if (_editor.SshAuthMethod == "none")
+                                            {
+                                                <text class="td-form__hint">不会发送任何凭据,适用于接受无认证连接的 bastion 或代理。</text>
+                                            }
+                                            @if (_editor.SshAuthMethod == "agent")
+                                            {
+                                                <div class="td-cform__inline">
+                                                    <text class="td-cform__sublabel">Agent Socket 路径</text>
+                                                    <input class="td-input td-btn-disabled" placeholder="默认使用 SSH_AUTH_SOCK" />
+                                                </div>
+                                            }
+                                            <div class="td-cform__inline">
+                                                <Button Class="@(_editor.SshExposeLan ? "q-btn td-checkbox td-checkbox--on" : "q-btn td-checkbox")" @onclick="ToggleEditorSshExposeLan">@(_editor.SshExposeLan ? "☑ 允许局域网访问隧道" : "☐ 允许局域网访问隧道")</Button>
+                                            </div>
+                                            <div class="td-cform__inline">
+                                                <text class="td-cform__sublabel">本地端口</text>
+                                                <input class="td-input td-cform__sshport" placeholder="自动" value="@_editor.SshLocalPortText" @oninput="OnEditorSshLocalPortInput" />
+                                            </div>
+                                            <text class="td-form__hint">留空则使用随机空闲端口。指定固定端口后，连接打开期间隧道会一直使用该本地端口，其他工具也可以使用。仅对最后一层生效。</text>
+                                            <div class="td-cform__inline">
+                                                <Button Class="q-btn td-checkbox td-btn-disabled">☐ 启用 SSH 执行通道回退（nc）</Button>
+                                            </div>
+                                            <div class="td-cform__inline">
+                                                <text class="td-cform__sublabel">ProxyCommand</text>
+                                                <input class="td-input" placeholder="nc %h %p" value="@_editor.SshProxyCommand" @oninput="OnEditorSshProxyCommandInput" />
+                                            </div>
+                                            <text class="td-form__hint">可选的 OpenSSH ProxyCommand，用于通过代理命令连接该主机，例如 nc %h %p、cloudflared access ssh --hostname %h。支持的命令：nc、ncat、netcat、cloudflared、socat、connect、corkscrew、ssh。</text>
+                                            <div class="td-cform__inline">
+                                                <text class="td-cform__sublabel">SSH 超时时间（秒）</text>
+                                                <input class="td-input td-cform__sshport" placeholder="默认" value="@_editor.SshConnectTimeoutText" @oninput="OnEditorSshTimeoutInput" />
+                                            </div>
+                                            @if (!string.IsNullOrEmpty(_editor.SshErrorMessage))
+                                            {
+                                                <text class="td-error">@_editor.SshErrorMessage</text>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <text class="td-form__hint">本次为直连 —— 未启用任何传输层。</text>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                        @if (_editor.ConfigTab == "advanced")
+                        {
+                            <div class="td-cform td-cform--advanced">
+                                <text class="td-cform__section">连接行为</text>
+                                <div class="td-cform__row td-cform__row--wide">
+                                    <text class="td-cform__label">连接超时（秒）</text>
+                                    <div class="td-cform__content">
+                                        <input class="td-input td-cform__number" value="@_editor.ConnectTimeoutSecs.ToString()" @oninput="OnEditorNumberInputConnect" />
+                                        <text class="td-form__hint">仅对使用连接单独设置的连接生效。</text>
+                                    </div>
+                                </div>
+                                <div class="td-cform__row td-cform__row--wide">
+                                    <text class="td-cform__label">查询超时（秒）</text>
+                                    <div class="td-cform__content">
+                                        <input class="td-input td-cform__number" value="@_editor.QueryTimeoutSecs.ToString()" @oninput="OnEditorNumberInputQuery" />
+                                        <text class="td-form__hint">0 表示不限制。只作用于读语句（SELECT/SHOW/EXPLAIN）。</text>
+                                    </div>
+                                </div>
+                                <div class="td-cform__row td-cform__row--wide">
+                                    <text class="td-cform__label">写入超时（秒）</text>
+                                    <div class="td-cform__content">
+                                        <input class="td-input td-cform__number" value="@_editor.WriteTimeoutSecs.ToString()" @oninput="OnEditorNumberInputWrite" />
+                                        <text class="td-form__hint">0 表示不限制（推荐）。设置后只停止等待，不会中断服务端语句；重试前请先确认数据。</text>
+                                    </div>
+                                </div>
+                                <div class="td-cform__row td-cform__row--wide">
+                                    <text class="td-cform__label">空闲超时（秒）</text>
+                                    <div class="td-cform__content">
+                                        <input class="td-input td-cform__number" value="@_editor.IdleTimeoutSecs.ToString()" @oninput="OnEditorNumberInputIdle" />
+                                        <text class="td-form__hint">仅 MySQL 系与 MongoDB 生效：回收连接池内的空闲物理连接，不改变连接状态（仍显示为已连接）。</text>
+                                    </div>
+                                </div>
+                                <div class="td-cform__row td-cform__row--wide">
+                                    <text class="td-cform__label">空闲自动断开（秒）</text>
+                                    <div class="td-cform__content">
+                                        <input class="td-input td-cform__number" value="@_editor.IdleDisconnectSecs.ToString()" @oninput="OnEditorNumberInputIdleDisconnect" />
+                                        <text class="td-form__hint">0 表示不启用。连接在此秒数内无任何查询活动时自动关闭其连接池；与上方「空闲超时」不同，后者只回收连接池内的空闲物理连接。</text>
+                                    </div>
+                                </div>
+                                <div class="td-cform__row td-cform__row--wide">
+                                    <text class="td-cform__label">保持连接间隔（秒）</text>
+                                    <div class="td-cform__content">
+                                        <input class="td-input td-cform__number" value="@_editor.KeepaliveIntervalSecs.ToString()" @oninput="OnEditorNumberInputKeepalive" />
+                                        <text class="td-form__hint">0 表示不启用。注意：空闲自动断开不大于保活间隔时保活不会生效。</text>
+                                    </div>
+                                </div>
+                                <div class="td-cform__row td-cform__row--wide">
+                                    <text class="td-cform__label">显示系统 Schema</text>
+                                    <div class="td-cform__content">
+                                        <Button Class="@(_editor.ShowSystemSchemas ? "q-btn td-checkbox td-checkbox--on" : "q-btn td-checkbox")" @onclick="ToggleEditorShowSystemSchemas">@(_editor.ShowSystemSchemas ? "☑ 显示" : "☐ 显示")</Button>
+                                        <text class="td-form__hint">为当前连接在侧边栏和 Schema 选择器中显示内置/元数据 Schema。</text>
+                                    </div>
+                                </div>
+                                <div class="td-cform__row td-cform__row--wide">
+                                    <text class="td-cform__label">显示系统库</text>
+                                    <div class="td-cform__content">
+                                        <Button Class="@(_editor.ShowSystemDatabases ? "q-btn td-checkbox td-checkbox--on" : "q-btn td-checkbox")" @onclick="ToggleEditorShowSystemDatabases">@(_editor.ShowSystemDatabases ? "☑ 显示" : "☐ 显示")</Button>
+                                        <text class="td-form__hint">为当前连接在侧边栏和数据库选择器中显示内置系统库（information_schema、performance_schema、mysql、sys）。</text>
+                                    </div>
+                                </div>
+                                <div class="td-cform__row td-cform__row--wide">
+                                    <text class="td-cform__label">默认 Schema</text>
+                                    <div class="td-cform__content">
+                                        <input class="td-input td-cform__number" placeholder="默认" value="@_editor.DefaultSchema" @oninput="OnEditorDefaultSchemaInput" />
+                                    </div>
+                                </div>
+                                <div class="td-cform__row td-cform__row--wide">
+                                    <text class="td-cform__label">初始化脚本</text>
+                                    <div class="td-cform__content">
+                                        <textarea class="td-input td-cform__textarea" value="@_editor.InitScript" placeholder="INSTALL quack; LOAD quack; ATTACH 'quack:host' AS remote;" @oninput="OnEditorInitScriptInput"></textarea>
+                                        <text class="td-form__hint">每次建立连接后执行的 SQL 语句（INSTALL/LOAD、SET、CREATE SECRET、ATTACH 等）。脚本中 ATTACH 的数据库会显示在边栏。</text>
+                                    </div>
+                                </div>
+                            </div>
+                        }
                     </div>
                     @if (!string.IsNullOrEmpty(_editor.ErrorText))
                     {
-                        <text class="td-error">@_editor.ErrorText</text>
+                        <text class="td-error td-conn-dialog__error">@_editor.ErrorText</text>
                     }
-                    @if (!string.IsNullOrEmpty(_editor.TestMessage))
-                    {
-                        <text class="td-muted">@_editor.TestMessage</text>
-                    }
-                </div>
-                <div class="td-modal__actions">
-                    <Button Class="q-btn q-btn--secondary td-chip-btn" @onclick="TestFromEditor">测试连接</Button>
-                    <Button Class="q-btn q-btn--secondary td-chip-btn" @onclick="SaveFromEditor">保存</Button>
-                    <Button Class="q-btn q-btn--primary td-chip-btn" @onclick="ConnectFromEditor">保存并连接</Button>
-                    <Button Class="q-btn q-btn--secondary td-chip-btn" @onclick="CancelEditor">取消</Button>
+                    <div class="td-modal__footer">
+                        <div class="td-modal__footer-left">
+                            @if (string.IsNullOrEmpty(_editor.EditingId))
+                            {
+                                <Button Class="q-btn q-btn--secondary td-chip-btn" @onclick="EditorBackToPicker">上一步</Button>
+                            }
+                            @if (!string.IsNullOrEmpty(_editor.TestMessage))
+                            {
+                                <text class="@(_editor.TestMessage.StartsWith("连接成功") ? "td-ok" : "td-error")">@_editor.TestMessage</text>
+                            }
+                        </div>
+                        <div class="td-modal__footer-right">
+                            <Button Class="q-btn q-btn--secondary td-chip-btn" @onclick="TestFromEditor">@_editorTestLabel</Button>
+                            @if (!string.IsNullOrEmpty(_editor.EditingId))
+                            {
+                                <Button Class="q-btn q-btn--secondary td-chip-btn" @onclick="ConnectFromEditor">保存并连接</Button>
+                            }
+                            <Button Class="q-btn q-btn--secondary td-chip-btn" @onclick="SaveFromEditor">保存</Button>
+                            @if (string.IsNullOrEmpty(_editor.EditingId))
+                            {
+                                <Button Class="q-btn q-btn--primary td-chip-btn" @onclick="ConnectFromEditor">保存并连接</Button>
+                            }
+                            <Button Class="q-btn q-btn--flat td-chip-btn" @onclick="CancelEditor">取消</Button>
+                        </div>
+                    </div>
                 </div>
             </div>
+        }
+    }
+    @if (ImportOpen && _pendingImport is not null)
+    {
+        <div class="td-modal">
+            <div class="q-card td-modal__card td-import">
+                <text class="q-card__title">导入配置</text>
+                <div class="td-import__rows">
+                    <div class="td-import__row">
+                        <text class="td-import__key">文件</text>
+                        <text class="td-import__value">@PendingImportFileName</text>
+                    </div>
+                    <div class="td-import__row">
+                        <text class="td-import__key">来源应用版本</text>
+                        <text class="td-import__value">@(_pendingImport.AppVersion ?? "未知")</text>
+                    </div>
+                    <div class="td-import__row">
+                        <text class="td-import__key">包含</text>
+                        <text class="td-import__value">@_importIncludesText</text>
+                    </div>
+                </div>
+                <div class="td-modal__actions">
+                    <Button Class="q-btn q-btn--secondary td-chip-btn" @onclick="CancelImport">取消</Button>
+                    <Button Class="q-btn q-btn--primary td-chip-btn" @onclick="ConfirmImport">载入设置</Button>
+                </div>
+            </div>
+        </div>
+    }
+
+    @if (!string.IsNullOrEmpty(Toast))
+    {
+        <div class="td-toast-host">
+            <div class="td-toast">@Toast</div>
         </div>
     }
 </div>
@@ -365,6 +1176,28 @@
 
     bool _dark => _shell.IsDark;
 
+    string _palette => AppTheme.NormalizeAppThemePalette(_settings.ThemePalette);
+
+    [State] string _settingsCategory = string.Empty;
+
+    [State] string _settingsSearch = string.Empty;
+
+    [State] string _openList = string.Empty;
+
+    [State] bool _importOpen;
+
+    [State] string _pendingImportFileName = string.Empty;
+
+    [State] string _toast = string.Empty;
+
+    SettingsTransferParseResult _pendingImport = null!;
+
+    [State] string _uiFontSearch = string.Empty;
+
+    [State] string _tableFontSearch = string.Empty;
+
+    [State] IReadOnlyList<string> _systemFonts = Array.Empty<string>();
+
     [Computed] string _statusLine => $"视图：{_shell.ActiveView} · 主题：{(_shell.IsDark ? "暗色" : "亮色")} · 连接：{_connections.ConfigCount} · {_shell.StatusText}";
 
     [Computed] string _connectionLabel => string.IsNullOrEmpty(_query.ConnectionLabel) ? "未选择连接" : $"连接：{_query.ConnectionLabel}";
@@ -373,7 +1206,322 @@
 
     [Computed] string _stateDir => AppServices.Core.Paths.DataDir;
 
-    [Computed] string _resultStatusClass => _query.ResultStatus == "成功" ? "td-result-Success" : (_query.ResultStatus == "失败" ? "td-result-Error" : "td-muted");
+    [Computed] string _resultStatusClass => _query.ResultStatus == "成功" ? "td-result-Success" : (_query.ResultStatus == "失败" ? "td-result-Error" : (_query.ResultStatus == "已取消" ? "td-result-Cancel" : "td-muted"));
+
+    // ---- 查询取消 / 数据分页 ----
+
+    [State] string _customPageSizeText = string.Empty;
+
+    /// <summary>查询工具栏按钮文案（对应 dbx EditorToolbar：正在取消→“正在停止...”，执行中→“停止”，否则“执行”）。</summary>
+    [Computed] string _executeButtonLabel => _query.IsCancelling ? "正在停止..." : (_query.IsExecuting ? "■ 停止" : "▶ 执行");
+
+    /// <summary>查询工具栏按钮样式：执行中文案 destructive（停止），否则 primary。</summary>
+    [Computed] string _executeButtonClass => _query.IsExecuting ? "q-btn q-btn--danger td-chip-btn td-stop-btn" : "q-btn q-btn--primary td-chip-btn";
+
+    [Computed] string _executeButtonTitle => _query.IsExecuting ? "停止执行" : "执行查询（Ctrl+Enter）";
+
+    /// <summary>数据分页控件禁用条件（加载中或没有数据表）。</summary>
+    [Computed] bool _dataPagingDisabled => _query.DataLoading || string.IsNullOrEmpty(_query.DataTable);
+
+    [Computed] string _dataRefreshClass => _dataPagingDisabled ? "q-btn q-btn--secondary td-chip-btn td-btn-disabled" : "q-btn q-btn--secondary td-chip-btn";
+
+    [Computed] string _firstPageClass => (_dataPagingDisabled || _query.DataOffset <= 0) ? "q-btn q-btn--secondary td-chip-btn td-btn-disabled" : "q-btn q-btn--secondary td-chip-btn";
+
+    [Computed] string _prevPageClass => (_dataPagingDisabled || _query.DataOffset <= 0) ? "q-btn q-btn--secondary td-chip-btn td-btn-disabled" : "q-btn q-btn--secondary td-chip-btn";
+
+    [Computed] string _nextPageClass => (_dataPagingDisabled || !HasLaterPage) ? "q-btn q-btn--secondary td-chip-btn td-btn-disabled" : "q-btn q-btn--secondary td-chip-btn";
+
+    [Computed] string _lastPageClass => (_dataPagingDisabled || !HasLaterPage) ? "q-btn q-btn--secondary td-chip-btn td-btn-disabled" : "q-btn q-btn--secondary td-chip-btn";
+
+    /// <summary>是否还有更靠后的页（已知总页数时按页码判断，否则按 HasMore）。</summary>
+    [Computed] bool HasLaterPage => _query.DataTotalPages is long pages ? _query.DataOffset / (_query.DataPageSize > 0 ? _query.DataPageSize : 100) + 1 < pages : _query.DataHasMore;
+
+    [Computed] string _executeDisabledClass => _query.IsCancelling ? " td-btn-disabled" : string.Empty;
+
+    /// <summary>每页行数选项：固定 [50,100,500,1000] 加当前值（去重升序），对应 dbx resultPageSizeMenuOptions。</summary>
+    [Computed] IReadOnlyList<PageSizeOption> _pageSizeOptions
+    {
+        get
+        {
+            int current = _query.DataPageSize;
+            var list = new List<PageSizeOption>();
+            foreach (int size in DbDeck.Core.Services.ResultPagination.MenuOptions(current))
+                list.Add(new PageSizeOption(size, size.ToString(), $"{size} 行/页", size == current));
+            return list;
+        }
+    }
+
+    /// <summary>页信息：已知总页数显示“第 x / N 页”，否则显示“第 x 页”。</summary>
+    [Computed] string _dataPageLabel
+    {
+        get
+        {
+            int size = _query.DataPageSize > 0 ? _query.DataPageSize : 100;
+            int page = _query.DataOffset / size + 1;
+            long? total = _query.DataTotalPages;
+            return total is long t ? $"第 {page} / {t} 页" : $"第 {page} 页";
+        }
+    }
+
+    // ---- 设置页响应式派生 ----
+
+    static readonly string[] s_settingsCategoryKeys = ["appearance", "editor", "formatter", "navigation", "data", "backups", "tunnels", "shortcuts", "snippets", "sync", "ai", "mcp", "updates", "about"];
+
+    [Computed] IReadOnlyList<SettingsCategoryItem> _settingsCategories
+    {
+        get
+        {
+            string active = string.IsNullOrEmpty(SettingsCategory) ? "appearance" : SettingsCategory;
+            var list = new List<SettingsCategoryItem>(s_settingsCategoryKeys.Length);
+            foreach (string key in s_settingsCategoryKeys)
+                list.Add(new SettingsCategoryItem(key, SettingsCategoryLabel(key), key == active));
+            return list;
+        }
+    }
+
+    [Computed] bool _paletteIsCustom => AppTheme.NormalizeAppThemePalette(_settings.ThemePalette) == "custom";
+
+    [Computed] LocaleOption _localeCurrent
+    {
+        get
+        {
+            string lang = _settings.Language;
+            foreach (var o in AppLocales.LocaleOptions)
+                if (o.Value == lang) return o;
+            // dbx selectedLocaleOption：currentLocale() 为空时回落 LOCALE_OPTIONS[0]（English）。
+            return AppLocales.LocaleOptions[0];
+        }
+    }
+
+    [Computed] string _localeCurrentFlag => _localeCurrent.Flag;
+
+    [Computed] string _localeCurrentLabel => _localeCurrent.Label;
+
+    [Computed] IReadOnlyList<LocaleRow> _localeOptions
+    {
+        get
+        {
+            string lang = _settings.Language;
+            var list = new List<LocaleRow>(AppLocales.LocaleOptions.Count);
+            foreach (var o in AppLocales.LocaleOptions)
+                list.Add(new LocaleRow(o.Value, o.Flag, o.Label, o.Value == lang));
+            return list;
+        }
+    }
+
+    [Computed] AppThemePaletteOption _paletteCurrent
+    {
+        get
+        {
+            string pal = AppTheme.NormalizeAppThemePalette(_settings.ThemePalette);
+            foreach (var p in AppTheme.Palettes)
+                if (p.Value == pal) return p;
+            return AppTheme.Palettes[0];
+        }
+    }
+
+    [Computed] string _paletteCurrentLabel => PaletteLabel(_paletteCurrent.LabelKey);
+
+    [Computed] string _paletteCurrentColor => _paletteCurrent.PreviewColor;
+
+    [Computed] IReadOnlyList<PaletteRow> _paletteOptions
+    {
+        get
+        {
+            string pal = AppTheme.NormalizeAppThemePalette(_settings.ThemePalette);
+            var list = new List<PaletteRow>(AppTheme.Palettes.Count);
+            foreach (var p in AppTheme.Palettes)
+                list.Add(new PaletteRow(p.Value, PaletteLabel(p.LabelKey), p.PreviewColor, p.Value == pal));
+            return list;
+        }
+    }
+
+    [Computed] string _uiScaleLabel => $"{Math.Round(AppLocales.NormalizeUiScale(_settings.UiScale) * 100)}%";
+
+    [Computed] IReadOnlyList<OptionRow> _scaleOptions
+    {
+        get
+        {
+            double cur = AppLocales.NormalizeUiScale(_settings.UiScale);
+            var list = new List<OptionRow>(AppLocales.UiScaleOptions.Count);
+            foreach (double s in AppLocales.UiScaleOptions)
+                list.Add(new OptionRow(s, s.ToString("0.##", CultureInfo.InvariantCulture), $"{Math.Round(s * 100)}%", Math.Abs(s - cur) < 0.0001));
+            return list;
+        }
+    }
+
+    [Computed] IReadOnlyList<CustomColorRow> _customColorRows
+    {
+        get
+        {
+            AppCustomUiColors colors = ActiveCustomUiColors;
+            var list = new List<CustomColorRow>(AppTheme.CustomUiColorDefs.Count);
+            foreach (var def in AppTheme.CustomUiColorDefs)
+                list.Add(new CustomColorRow(def.Key, CustomColorLabel(def.LabelKey), colors.Get(def.Key)));
+            return list;
+        }
+    }
+
+    FontPickerModel BuildUiFontPicker(IReadOnlyList<string> systemFonts) => BuildFontPicker("uiFont", AppFonts.BuildUiFontOptions(systemFonts, _settings.UiFontFamily, _settings.EditorFontFamily), _settings.UiFontFamily, "", UiFontSearch, true);
+
+    FontPickerModel BuildTableFontPicker(IReadOnlyList<string> systemFonts) => BuildFontPicker("tableFont", AppFonts.BuildTableFontOptions(systemFonts, _settings.TableFontFamily), _settings.TableFontFamily, AppFonts.DefaultDataGridFontFamily, TableFontSearch, false);
+
+    FontPickerModel BuildFontPicker(string key, IReadOnlyList<string> options, string modelValue, string leadingDisplayValue, string searchText, bool isUi)
+    {
+        string Display(string option) => isUi ? AppFonts.DisplayUiFontFamily(option, "系统默认", "DBX 默认") : AppFonts.DisplayFontFamily(option);
+        string selectedLabel = modelValue.Length == 0 && !options.Contains("") ? "选择字体..." : Display(modelValue);
+        string selectedRaw = string.IsNullOrEmpty(leadingDisplayValue) ? modelValue : leadingDisplayValue;
+        string normalizedQuery = searchText.Trim();
+        string customValue = AppFonts.NormalizeCustomFontFamilyInput(normalizedQuery);
+        bool canSelectCustom = customValue.Length > 0 && !options.Contains(customValue, StringComparer.Ordinal);
+        var rows = new List<FontRow>();
+        foreach (string option in FilterOptions(options, searchText, Display))
+            rows.Add(new FontRow(option, option, Display(option), option == modelValue, FontOptionStyle(option, isUi)));
+        return new FontPickerModel(key, selectedLabel, selectedRaw, rows, customValue, canSelectCustom);
+    }
+
+    static string FontOptionStyle(string option, bool isUi) =>
+        AppFonts.IsPresetFontFamily(option) || option == AppFonts.SystemUiFontFamily || option == AppFonts.DefaultUiFontFamily ? $"font-family: {option}" : string.Empty;
+
+    /// <summary>dbx <c>filterDatabaseOptions</c>：按相等 / 前缀 / 词边界 / 包含分档排序，同档保持原顺序。</summary>
+    static IReadOnlyList<string> FilterOptions(IReadOnlyList<string> options, string query, Func<string, string> displayName)
+    {
+        string normalizedQuery = query.Trim().ToLowerInvariant();
+        if (normalizedQuery.Length == 0) return options;
+        var matches = new List<(string Option, int Tier, int Index)>();
+        for (int index = 0; index < options.Count; index++)
+        {
+            string option = options[index];
+            string raw = option.ToLowerInvariant();
+            string label = displayName(option).ToLowerInvariant();
+            int tier = -1;
+            if (raw == normalizedQuery || label == normalizedQuery) tier = 0;
+            else if (raw.StartsWith(normalizedQuery, StringComparison.Ordinal) || label.StartsWith(normalizedQuery, StringComparison.Ordinal)) tier = 1;
+            else if (IsWordBoundaryMatch(raw, normalizedQuery) || IsWordBoundaryMatch(label, normalizedQuery)) tier = 2;
+            else if (raw.Contains(normalizedQuery, StringComparison.Ordinal) || label.Contains(normalizedQuery, StringComparison.Ordinal)) tier = 3;
+            if (tier >= 0) matches.Add((option, tier, index));
+        }
+        matches.Sort((a, b) => a.Tier != b.Tier ? a.Tier - b.Tier : a.Index - b.Index);
+        var result = new List<string>(matches.Count);
+        foreach (var m in matches) result.Add(m.Option);
+        return result;
+    }
+
+    static bool IsWordBoundaryMatch(string text, string normalizedQuery)
+    {
+        foreach (string word in text.Split([' ', '_', '-', '(', ')', ',', '/'], StringSplitOptions.RemoveEmptyEntries))
+            if (word.StartsWith(normalizedQuery, StringComparison.Ordinal)) return true;
+        return false;
+    }
+
+
+    [Computed] string _themeLightClass => ThemeChoiceClass("light");
+
+    [Computed] string _themeDarkClass => ThemeChoiceClass("dark");
+
+    [Computed] string _themeSystemClass => ThemeChoiceClass("system");
+
+    [Computed] string _cornerNoneClass => CornerChoiceClass("none");
+
+    [Computed] string _cornerSmallClass => CornerChoiceClass("small");
+
+    [Computed] string _cornerLargeClass => CornerChoiceClass("large");
+
+    [Computed] string _cornerNoneStyle => "border-radius: 0px";
+
+    [Computed] string _cornerSmallStyle => "border-radius: 4px";
+
+    [Computed] string _cornerLargeStyle => "border-radius: 10px";
+
+    string ThemeChoiceClass(string mode) =>
+        AppTheme.NormalizeAppThemeMode(_settings.Theme) == mode ? "td-settings__choice dbx-choice-selected" : "td-settings__choice";
+
+    string CornerChoiceClass(string style) =>
+        AppTheme.NormalizeAppCornerStyle(_settings.CornerStyle) == style ? "td-settings__choice dbx-choice-selected" : "td-settings__choice";
+
+    [Computed] string _importIncludesText
+    {
+        get
+        {
+            var p = _pendingImport;
+            if (p is null) return string.Empty;
+            var parts = new List<string>(p.Categories.Count);
+            foreach (string c in p.Categories)
+                parts.Add(TransferCategoryLabel(c));
+            if (parts.Count == 0)
+            {
+                var seen = new HashSet<string>();
+                foreach (string key in p.ImportedKeys)
+                {
+                    string cat = key is "pageSize" ? "data" : (key is "sqlLineHeight" or "executeMode" or "wordWrap" or "confirmDangerousSqlExecution" or "confirmUnsavedSqlClose" ? "editor" : "appearance");
+                    if (seen.Add(cat)) parts.Add(TransferCategoryLabel(cat));
+                }
+            }
+            return string.Join("、", parts);
+        }
+    }
+
+
+    static string SettingsCategoryLabel(string key) => key switch
+    {
+        "appearance" => "外观",
+        "editor" => "编辑器",
+        "formatter" => "SQL 格式化",
+        "navigation" => "导航",
+        "data" => "数据",
+        "backups" => "数据库备份",
+        "tunnels" => "隧道维护",
+        "shortcuts" => "快捷键",
+        "snippets" => "代码片段",
+        "sync" => "同步",
+        "ai" => "AI",
+        "mcp" => "MCP",
+        "updates" => "更新管理",
+        "about" => "关于我们",
+        _ => key,
+    };
+
+    static string TransferCategoryLabel(string key) => key switch
+    {
+        "appearance" => "外观",
+        "editor" => "编辑器",
+        "formatter" => "SQL 格式化",
+        "navigation" => "导航",
+        "data" => "数据",
+        "shortcuts" => "快捷键",
+        "snippets" => "代码片段",
+        "other" => "其他",
+        _ => key,
+    };
+
+    static string PaletteLabel(string labelKey) => labelKey switch
+    {
+        "settings.themePalettePearl" => "洁白",
+        "settings.themePaletteMist" => "雾灰",
+        "settings.themePaletteGraphite" => "钛灰",
+        "settings.themePaletteCobalt" => "钴蓝",
+        "settings.themePaletteSage" => "青绿",
+        "settings.themePaletteAmber" => "暖黄",
+        "settings.themePaletteBlush" => "樱粉",
+        "settings.themePaletteVscode" => "VS Code",
+        "settings.themePaletteIdea" => "IDEA",
+        "settings.themePaletteXcode" => "Xcode",
+        "settings.themePaletteJetbrains" => "JetBrains",
+        "settings.themePaletteCursor" => "Cursor",
+        "settings.themePaletteClaude" => "Claude Code",
+        "settings.themePaletteCustom" => "自定义",
+        _ => labelKey,
+    };
+
+    static string CustomColorLabel(string labelKey) => labelKey switch
+    {
+        "settings.customUiBackground" => "背景",
+        "settings.customUiForeground" => "前景文字",
+        "settings.customUiPrimary" => "主色",
+        "settings.customUiBorder" => "边框",
+        "settings.customUiSidebar" => "侧边栏",
+        _ => labelKey,
+    };
 
     [Computed] IReadOnlyList<EditorTypeItem> _editorTypes
     {
@@ -388,6 +1536,166 @@
 
     [Computed] bool _editorIsFileDb =>
         _editor.DbType.Equals("sqlite", StringComparison.OrdinalIgnoreCase) || _editor.DbType.Equals("duckdb", StringComparison.OrdinalIgnoreCase);
+
+    [Computed] bool _editorIsRedis => _editor.DbType.Equals("redis", StringComparison.OrdinalIgnoreCase);
+
+    [Computed] bool _editorIsSqlite => _editor.DbType.Equals("sqlite", StringComparison.OrdinalIgnoreCase);
+
+    [Computed] bool _editorIsMysql => _editor.DbType.Equals("mysql", StringComparison.OrdinalIgnoreCase) || _editor.DbType.Equals("mariadb", StringComparison.OrdinalIgnoreCase);
+
+    [Computed] bool _editorIsPostgres => _editor.DbType.Equals("postgres", StringComparison.OrdinalIgnoreCase);
+
+    [Computed] bool _editorSupportsTls => _editorSupportsMysqlTls || _editorIsPostgres || _editorIsRedis;
+
+    [Computed] bool _editorSupportsMysqlTls => _editorIsMysql;
+
+    [Computed] bool _editorSupportsTlsToggle => _editorSupportsTls;
+
+    [Computed] bool _editorCanUseTransport => _editorIsMysql || _editorIsPostgres || _editorIsRedis || _editorIsFileDb;
+
+    [Computed] string _editorTitle => string.IsNullOrEmpty(_editor.EditingId) ? "新建连接" : "编辑连接";
+
+    [Computed] string _editorSelectedTypeLabel
+    {
+        get
+        {
+            var d = AppServices.Core.ConnectionTypes.Find(_editor.DbType);
+            return d is null || string.IsNullOrEmpty(d.Label) ? _editor.DbType : d.Label;
+        }
+    }
+
+    [Computed] string _editorFilePlaceholder => _editor.DbType.Equals("duckdb", StringComparison.OrdinalIgnoreCase)
+        ? "/path/to/database.duckdb or :memory:"
+        : "/path/to/database.db or :memory:";
+
+    [Computed] string _editorUrlPlaceholder
+    {
+        get
+        {
+            string t = _editor.DbType;
+            if (t.Equals("mysql", StringComparison.OrdinalIgnoreCase) || t.Equals("mariadb", StringComparison.OrdinalIgnoreCase)) return "mysql://user:password@host:port/database";
+            if (t.Equals("postgres", StringComparison.OrdinalIgnoreCase)) return "postgresql://user:password@host:port/database";
+            if (t.Equals("redis", StringComparison.OrdinalIgnoreCase)) return "redis://:password@host:port/0";
+            if (t.Equals("sqlite", StringComparison.OrdinalIgnoreCase)) return "sqlite:///absolute/path/to/database.db";
+            if (t.Equals("sqlserver", StringComparison.OrdinalIgnoreCase)) return "sqlserver://user:password@host:1433/database";
+            return "scheme://user:password@host:port/database";
+        }
+    }
+
+    [Computed] IReadOnlyList<string> _editorCategoryKeys => ["favorites", "sql", "analytics", "domestic", "lightweight", "document", "graph_ai", "timeseries", "mq", "registry_config"];
+
+    [Computed] IReadOnlyList<EditorCategoryItem> _editorCategories
+    {
+        get
+        {
+            string active = _editor.PickerCategory;
+            var list = new List<EditorCategoryItem>(_editorCategoryKeys.Count);
+            foreach (string k in _editorCategoryKeys)
+                list.Add(new EditorCategoryItem(k, ConnectionEditorStore.PickerCategoryTitle(k), string.IsNullOrEmpty(_editor.PickerSearch) && k == active));
+            return list;
+        }
+    }
+
+    /// <summary>选择器当前可见的分类与选项（对应 dbx pickerCategories / filteredDbCategories）。</summary>
+    [Computed] IReadOnlyList<EditorPickerSection> _editorPickerSections
+    {
+        get
+        {
+            var reg = AppServices.Core.ConnectionTypes.All;
+            string q = _editor.PickerSearch.Trim().ToLowerInvariant();
+            bool searching = q.Length > 0;
+            string category = _editor.PickerCategory;
+            var sections = new List<EditorPickerSection>();
+            if (!searching)
+            {
+                if (category == "favorites")
+                {
+                    var favs = new List<EditorPickerOption>();
+                    foreach (string dbType in _editor.FavoriteDbTypes)
+                    {
+                        var d = AppServices.Core.ConnectionTypes.Find(dbType);
+                        string ct = CategoryOfType(dbType);
+                        favs.Add(new EditorPickerOption(d?.DbType ?? dbType, LabelOf(d, dbType), ct, string.Equals(dbType, _editor.DbType, StringComparison.OrdinalIgnoreCase), _editor.IsFavorite(dbType)));
+                    }
+                    sections.Add(new EditorPickerSection("favorites", "常用", favs));
+                    return sections;
+                }
+                var opts = new List<EditorPickerOption>();
+                foreach (var d in reg)
+                {
+                    string ct = CategoryOfType(d.DbType);
+                    if (ct != category) continue;
+                    opts.Add(new EditorPickerOption(d.DbType, string.IsNullOrEmpty(d.Label) ? d.DbType : d.Label, category, string.Equals(d.DbType, _editor.DbType, StringComparison.OrdinalIgnoreCase), _editor.IsFavorite(d.DbType)));
+                }
+                if (opts.Count > 0) sections.Add(new EditorPickerSection(category, ConnectionEditorStore.PickerCategoryTitle(category), opts));
+                return sections;
+            }
+            foreach (string k in _editorCategoryKeys)
+            {
+                if (k == "favorites") continue;
+                var opts = new List<EditorPickerOption>();
+                foreach (var d in reg)
+                {
+                    if (CategoryOfType(d.DbType) != k) continue;
+                    string label = string.IsNullOrEmpty(d.Label) ? d.DbType : d.Label;
+                    string hay = $"{label} {d.DbType} {ConnectionEditorStore.PickerCategoryTitle(k)}".ToLowerInvariant();
+                    if (!hay.Contains(q)) continue;
+                    opts.Add(new EditorPickerOption(d.DbType, label, k, string.Equals(d.DbType, _editor.DbType, StringComparison.OrdinalIgnoreCase), _editor.IsFavorite(d.DbType)));
+                }
+                if (opts.Count > 0) sections.Add(new EditorPickerSection(k, ConnectionEditorStore.PickerCategoryTitle(k), opts));
+            }
+            return sections;
+        }
+    }
+
+    [Computed] bool _editorPickerHasResults => _editorPickerSections.Any(s => s.Options.Count > 0);
+
+    [Computed] bool _editorPickerIsFavorites => _editor.PickerCategory == "favorites";
+
+    static string LabelOf(ConnectionTypeDescriptor? d, string dbType) => d is null || string.IsNullOrEmpty(d.Label) ? dbType : d.Label;
+
+    static string CategoryOfType(string dbType) => ConnectionEditorStore.CategoryForType(dbType);
+
+    [Computed] IReadOnlyList<EditorTabItem> _editorTabs
+    {
+        get
+        {
+            var list = new List<EditorTabItem>();
+            string active = _editor.ConfigTab;
+            list.Add(new EditorTabItem("connection", "连接信息", active == "connection"));
+            if (_editorSupportsTls) list.Add(new EditorTabItem("tls", "TLS/SSL", active == "tls"));
+            if (_editorCanUseTransport) list.Add(new EditorTabItem("transport", "隧道/代理", active == "transport"));
+            list.Add(new EditorTabItem("advanced", "高级", active == "advanced"));
+            return list;
+        }
+    }
+
+    [Computed] string _editorPrimaryLabel => string.IsNullOrEmpty(_editor.EditingId) ? "保存并连接" : "保存";
+
+    [Computed] string _editorTestLabel => _editor.Testing ? "测试中…" : "测试";
+
+    [Computed] string _editorUrlPreview
+    {
+        get
+        {
+            if (_editorIsFileDb) return string.IsNullOrWhiteSpace(_editor.Database) ? string.Empty : $"{_editor.DbType}:///{_editor.Database.Trim()}";
+            string host = string.IsNullOrWhiteSpace(_editor.Host) ? "127.0.0.1" : _editor.Host.Trim();
+            string port = _editor.PortText;
+            string user = _editor.Username;
+            string scheme = _editor.DbType.ToLowerInvariant() is "postgres" ? "postgresql" : _editor.DbType.ToLowerInvariant();
+            string auth = string.IsNullOrEmpty(user) ? string.Empty : $"{user}{(string.IsNullOrEmpty(_editor.Password) ? "" : ":******")}@";
+            string db = _editorIsRedis ? (_editor.Database.Trim().Length > 0 ? "/" + _editor.Database.Trim() : "/0") : (string.IsNullOrWhiteSpace(_editor.Database) ? string.Empty : "/" + _editor.Database.Trim());
+            return $"{scheme}://{auth}{host}{(string.IsNullOrEmpty(port) ? "" : ":" + port)}{db}";
+        }
+    }
+
+    record EditorCategoryItem(string Key, string Title, bool Active);
+
+    record EditorPickerOption(string DbType, string Label, string Category, bool Selected, bool Favorite);
+
+    record EditorPickerSection(string Key, string Title, IReadOnlyList<EditorPickerOption> Options);
+
+    record EditorTabItem(string Key, string Label, bool Active);
 
     [Computed] IReadOnlyList<ConnectionItem> _connectionRows
     {
@@ -515,23 +1823,28 @@
     void ToggleDark()
     {
         _shell.ToggleDark();
-        var s = _settings.ToModel() with { Theme = _shell.IsDark ? "dark" : "light" };
-        _settings.Theme = s.Theme;
+        _settings.Theme = _shell.IsDark ? "dark" : "light";
         _settings.Persist();
         if (Root is { } root)
             FluentTheme.SetVariant(root, _shell.IsDark ? FluentThemeVariant.Dark : FluentThemeVariant.Light);
     }
 
-    void SelectView(string viewId) => _shell.SelectView(viewId);
+    void SelectView(string viewId)
+    {
+        Toast = string.Empty;
+        OpenList = string.Empty;
+        _shell.SelectView(viewId);
+    }
 
+    /// <summary>dbx setThemeMode：归一化模式、立即持久化，并按 system 的偏好解析实际亮/暗外观。</summary>
     void SetTheme(string theme)
     {
-        _settings.Theme = theme;
+        string mode = AppTheme.NormalizeAppThemeMode(theme);
+        _settings.Theme = mode;
+        _shell.IsDark = AppTheme.ResolveAppThemeAppearance(mode, _shell.SystemPrefersDark) == "dark";
         _settings.Persist();
-        bool dark = theme == "dark";
-        _shell.IsDark = dark;
         if (Root is { } root)
-            FluentTheme.SetVariant(root, dark ? FluentThemeVariant.Dark : FluentThemeVariant.Light);
+            FluentTheme.SetVariant(root, _shell.IsDark ? FluentThemeVariant.Dark : FluentThemeVariant.Light);
     }
 
     void DecreaseFont()
@@ -546,6 +1859,369 @@
         _settings.Persist();
     }
 
+    // ---- 设置页（dbx EditorSettingsDialog 外观页）----
+
+    void SelectSettingsCategory(string key)
+    {
+        SettingsCategory = key;
+        Invalidate();
+    }
+
+    void OnSettingsSearchInput(InputEvent e)
+    {
+        SettingsSearch = e.Value ?? string.Empty;
+        Invalidate();
+    }
+
+    void ToggleList(string name)
+    {
+        OpenList = OpenList == name ? string.Empty : name;
+        if (OpenList != "uiFont") UiFontSearch = string.Empty;
+        if (OpenList != "tableFont") TableFontSearch = string.Empty;
+        // dbx onUiFontFamilyOpenChange / 网格字体 @update:open：展开时懒加载系统字体（已加载/加载中不重复请求）。
+        if ((OpenList == "uiFont" || OpenList == "tableFont") && !_systemFontsRequested)
+        {
+            _systemFontsRequested = true;
+            _ = LoadSystemFontsAsync();
+        }
+        Invalidate();
+    }
+
+    bool _systemFontsRequested;
+
+    async Task LoadSystemFontsAsync()
+    {
+        IReadOnlyList<string> fonts = await AppServices.LoadSystemFontNamesAsync().ConfigureAwait(true);
+        SystemFonts = fonts ?? Array.Empty<string>();
+        Invalidate();
+    }
+
+    void CloseList()
+    {
+        OpenList = string.Empty;
+        UiFontSearch = string.Empty;
+        TableFontSearch = string.Empty;
+        Invalidate();
+    }
+
+    void OnUiFontSearchInput(InputEvent e)
+    {
+        UiFontSearch = e.Value ?? string.Empty;
+        Invalidate();
+    }
+
+    void OnTableFontSearchInput(InputEvent e)
+    {
+        TableFontSearch = e.Value ?? string.Empty;
+        Invalidate();
+    }
+
+    void ToggleLocaleList() => ToggleList("locale");
+
+    void TogglePaletteList() => ToggleList("palette");
+
+    void ToggleScaleList() => ToggleList("scale");
+
+    void ToggleUiFontList() => ToggleList("uiFont");
+
+    void ToggleTableFontList() => ToggleList("tableFont");
+
+    void SetLanguage(string value)
+    {
+        _settings.Language = value;
+        _settings.Persist();
+        CloseList();
+    }
+
+    void SetPalette(string value)
+    {
+        _settings.ThemePalette = AppTheme.NormalizeAppThemePalette(value);
+        _settings.Persist();
+        CloseList();
+    }
+
+    /// <summary>dbx <c>resetCustomUiColors</c> → <c>setCustomUiColors(默认值)</c>：把当前亮/暗模式的自定义配色写入该模式的默认值（立即持久化，非 null）。</summary>
+    void ResetCustomUiColors()
+    {
+        AppCustomUiColors defaults = AppCustomUiColors.DefaultsFor(_dark);
+        if (_dark) _settings.CustomUiColorsDark = defaults;
+        else _settings.CustomUiColors = defaults;
+        _settings.Persist();
+        Invalidate();
+    }
+
+    void SetUiScale(double value)
+    {
+        double scale = AppLocales.NormalizeUiScale(value);
+        _settings.UiScale = scale;
+        _settings.Persist();
+        CloseList();
+        ApplyScale(scale);
+    }
+
+    void SetUiFont(string value)
+    {
+        _settings.UiFontFamily = value ?? string.Empty;
+        _settings.Persist();
+        CloseList();
+    }
+
+    void SetTableFont(string value)
+    {
+        _settings.TableFontFamily = value ?? string.Empty;
+        _settings.Persist();
+        CloseList();
+    }
+
+    /// <summary>SearchableSelect 的 allow-custom：只有点选自定义项才提交归一化后的字体栈。</summary>
+    void SelectCustomUiFont()
+    {
+        string v = BuildUiFontPicker(SystemFonts).CustomValue;
+        if (v.Length == 0) return;
+        SetUiFont(v);
+    }
+
+    void SelectCustomTableFont()
+    {
+        string v = BuildTableFontPicker(SystemFonts).CustomValue;
+        if (v.Length == 0) return;
+        SetTableFont(v);
+    }
+
+    void SetCornerStyle(string value)
+    {
+        _settings.CornerStyle = AppTheme.NormalizeAppCornerStyle(value);
+        _settings.Persist();
+    }
+
+    void ToggleFontSmoothing()
+    {
+        _settings.FontSmoothing = !_settings.FontSmoothing;
+        _settings.Persist();
+    }
+
+    void OnCustomColorInput(string key, InputEvent e)
+    {
+        string hex = (e.Value ?? string.Empty).Trim();
+        if (!AppTheme.IsValidHex(hex))
+        {
+            // 非法 hex 被忽略：重建使受控输入框回到已保存的值。
+            Invalidate();
+            return;
+        }
+        AppCustomUiColors updated = ActiveCustomUiColors.With(key, hex);
+        if (_dark) _settings.CustomUiColorsDark = updated;
+        else _settings.CustomUiColors = updated;
+        _settings.Persist();
+    }
+
+    void ResetDefaults()
+    {
+        _settings.Theme = "system";
+        _settings.Language = "zh-CN";
+        _settings.ThemePalette = "pearl";
+        _settings.CornerStyle = "large";
+        _settings.UiFontFamily = string.Empty;
+        _settings.TableFontFamily = string.Empty;
+        _settings.UiScale = 1.0;
+        _settings.FontSmoothing = false;
+        _settings.CustomUiColors = null;
+        _settings.CustomUiColorsDark = null;
+        _settings.Persist();
+        SyncThemeFromSettings();
+        OpenList = string.Empty;
+        UiFontSearch = string.Empty;
+        TableFontSearch = string.Empty;
+        SettingsSearch = string.Empty;
+        Invalidate();
+    }
+
+    void CloseSettings()
+    {
+        OpenList = string.Empty;
+        UiFontSearch = string.Empty;
+        TableFontSearch = string.Empty;
+        Toast = string.Empty;
+        _shell.SelectView("welcome");
+    }
+
+    void ApplyAndCloseSettings()
+    {
+        _settings.Persist();
+        OpenList = string.Empty;
+        UiFontSearch = string.Empty;
+        TableFontSearch = string.Empty;
+        Toast = string.Empty;
+        _shell.SelectView("welcome");
+    }
+
+    void ApplyScale(double scale)
+    {
+        if (Root is { } root) root.Host?.SetRootFontScale(AppLocales.NormalizeUiScale(scale));
+    }
+
+    void ShowToast(string message)
+    {
+        Toast = message;
+        Invalidate();
+    }
+
+    async Task ExportSettingsAsync()
+    {
+        try
+        {
+            StorageProvider? provider = Root?.StorageProvider;
+            if (provider is null) return;
+            string json = SettingsTransfer.Serialize(_settings.ToModel(), _shell.Version);
+            var options = new FilePickerOptions
+            {
+                Title = "导出配置",
+                SuggestedFileName = SettingsTransfer.BuildFilename(DateTime.Now),
+                DefaultExtension = "json",
+            };
+            options.FileTypes.Add(JsonFileType());
+            StorageFile? file = await provider.SaveFileAsync(options).ConfigureAwait(true);
+            if (file is null) return;
+            byte[] bytes = System.Text.Encoding.UTF8.GetBytes(json);
+            using (var stream = await file.OpenWriteAsync().ConfigureAwait(true))
+            {
+                await stream.WriteAsync(bytes.AsMemory()).ConfigureAwait(true);
+                await stream.FlushAsync().ConfigureAwait(true);
+            }
+            ShowToast("配置已导出");
+        }
+        catch (Exception ex)
+        {
+            ShowToast("导出配置失败：" + ex.Message);
+        }
+    }
+
+    async Task ImportSettingsAsync()
+    {
+        try
+        {
+            StorageProvider? provider = Root?.StorageProvider;
+            if (provider is null) return;
+            var options = new FilePickerOptions
+            {
+                Title = "导入配置",
+                DefaultExtension = "json",
+                AllowMultiple = false,
+            };
+            options.FileTypes.Add(JsonFileType());
+            StorageFile? file = await provider.OpenFileAsync(options).ConfigureAwait(true);
+            if (file is null) return;
+            long size = await file.GetSizeAsync().ConfigureAwait(true);
+            if (size > SettingsTransfer.MaxFileBytes)
+            {
+                ShowToast("配置文件过大，最大支持 5 MB。");
+                return;
+            }
+            string text;
+            try
+            {
+                using var reader = new StreamReader(await file.OpenReadAsync().ConfigureAwait(true));
+                text = await reader.ReadToEndAsync().ConfigureAwait(true);
+            }
+            catch (Exception ex)
+            {
+                ShowToast("读取配置文件失败：" + ex.Message);
+                return;
+            }
+            SettingsTransferParseResult parsed = SettingsTransfer.Parse(text);
+            if (!parsed.Ok)
+            {
+                ShowToast(ImportErrorText(parsed));
+                return;
+            }
+            _pendingImport = parsed;
+            PendingImportFileName = file.Name;
+            ImportOpen = true;
+            Invalidate();
+        }
+        catch (Exception ex)
+        {
+            ShowToast("读取配置文件失败：" + ex.Message);
+        }
+    }
+
+    static FilePickerFileType JsonFileType()
+    {
+        var ft = new FilePickerFileType("JSON");
+        ft.Patterns.Add("*.json");
+        return ft;
+    }
+
+    static string ImportErrorText(SettingsTransferParseResult r) => r.Reason switch
+    {
+        SettingsTransferErrors.TooLarge => "配置文件过大，最大支持 5 MB。",
+        SettingsTransferErrors.InvalidJson => "文件不是有效的 JSON 配置文件。",
+        SettingsTransferErrors.UnsupportedVersion => $"配置文件格式版本不受支持：v{r.Detail ?? "?"}，当前支持 v{SettingsTransfer.FormatVersion}。",
+        SettingsTransferErrors.InvalidStructure => "配置文件结构不正确，无法导入。",
+        SettingsTransferErrors.EmptySettings => "配置文件中没有可导入的设置。",
+        SettingsTransferErrors.InvalidFields => $"配置文件包含无效字段，已取消导入：{r.Detail}",
+        _ => "读取配置文件失败：未知错误",
+    };
+
+    void CancelImport()
+    {
+        _pendingImport = null!;
+        PendingImportFileName = string.Empty;
+        ImportOpen = false;
+        Invalidate();
+    }
+
+    void ConfirmImport()
+    {
+        SettingsTransferParseResult r = _pendingImport;
+        _pendingImport = null!;
+        PendingImportFileName = string.Empty;
+        ImportOpen = false;
+        if (r is null) { Invalidate(); return; }
+        // dbx：以当前设置为底，仅把文件里出现的键合并进来；appearance.themeMode 对应外观主题。
+        AppSettings current = AppServices.Core.Settings.Current;
+        AppSettings imported = r.Settings;
+        AppSettings merged = current;
+        string tm = r.ThemeMode ?? string.Empty;
+        if (tm.Length > 0) merged = merged with { Theme = tm };
+        if (r.ImportedKeys.Contains("fontSize")) merged = merged with { FontSize = imported.FontSize };
+        if (r.ImportedKeys.Contains("fontFamily")) merged = merged with { EditorFontFamily = imported.EditorFontFamily };
+        if (r.ImportedKeys.Contains("sqlLineHeight")) merged = merged with { SqlLineHeight = imported.SqlLineHeight };
+        if (r.ImportedKeys.Contains("tableFontFamily")) merged = merged with { TableFontFamily = imported.TableFontFamily };
+        if (r.ImportedKeys.Contains("uiFontFamily")) merged = merged with { UiFontFamily = imported.UiFontFamily };
+        if (r.ImportedKeys.Contains("uiScale")) merged = merged with { UiScale = imported.UiScale };
+        if (r.ImportedKeys.Contains("fontSmoothing")) merged = merged with { FontSmoothing = imported.FontSmoothing };
+        if (r.ImportedKeys.Contains("theme")) merged = merged with { EditorTheme = imported.EditorTheme };
+        if (r.ImportedKeys.Contains("executeMode")) merged = merged with { ExecuteMode = imported.ExecuteMode };
+        if (r.ImportedKeys.Contains("wordWrap")) merged = merged with { WordWrap = imported.WordWrap };
+        if (r.ImportedKeys.Contains("confirmDangerousSqlExecution")) merged = merged with { ConfirmDangerousSqlExecution = imported.ConfirmDangerousSqlExecution };
+        if (r.ImportedKeys.Contains("confirmUnsavedSqlClose")) merged = merged with { ConfirmUnsavedSqlClose = imported.ConfirmUnsavedSqlClose };
+        if (r.ImportedKeys.Contains("pageSize")) merged = merged with { DefaultPageSize = imported.DefaultPageSize };
+        try
+        {
+            merged = AppServices.Core.Settings.Save(merged);
+        }
+        catch
+        {
+        }
+        _settings.LoadFromCore();
+        SyncThemeFromSettings();
+        ShowToast("已载入设置，请点击“应用”保存");
+    }
+
+    protected override void OnMount()
+    {
+        base.OnMount();
+        SyncThemeFromSettings();
+    }
+
+    void SyncThemeFromSettings()
+    {
+        _shell.IsDark = AppTheme.ResolveAppThemeAppearance(AppTheme.NormalizeAppThemeMode(_settings.Theme), _shell.SystemPrefersDark) == "dark";
+        if (Root is { } root)
+            FluentTheme.SetVariant(root, _shell.IsDark ? FluentThemeVariant.Dark : FluentThemeVariant.Light);
+        ApplyScale(_settings.UiScale);
+    }
     void NewConnection() => _editor.OpenNew(_settings.DefaultDriver, AppServices.Core.ConnectionTypes.All);
 
     void ChooseType(string dbType)
@@ -567,6 +2243,285 @@
     void OnEditorPasswordInput(InputEvent e) => _editor.Password = e.Value ?? string.Empty;
 
     void OnEditorDatabaseInput(InputEvent e) => _editor.Database = e.Value ?? string.Empty;
+
+    void OnEditorNoteInput(InputEvent e) => _editor.Note = e.Value ?? string.Empty;
+
+    void OnEditorUrlParamsInput(InputEvent e) => _editor.UrlParams = e.Value ?? string.Empty;
+
+    void OnEditorInitScriptInput(InputEvent e) => _editor.InitScript = e.Value ?? string.Empty;
+
+    void OnEditorDefaultSchemaInput(InputEvent e) => _editor.DefaultSchema = e.Value ?? string.Empty;
+
+    void OnEditorCaCertInput(InputEvent e) => _editor.CaCertPath = e.Value ?? string.Empty;
+
+    void OnEditorClientCertInput(InputEvent e) => _editor.ClientCertPath = e.Value ?? string.Empty;
+
+    void OnEditorClientKeyInput(InputEvent e) => _editor.ClientKeyPath = e.Value ?? string.Empty;
+
+    void OnEditorPickerSearchInput(InputEvent e) => _editor.PickerSearch = e.Value ?? string.Empty;
+
+    void OnEditorConnectionUrlInput(InputEvent e) => _editor.ConnectionUrlInput = e.Value ?? string.Empty;
+
+    void OnEditorSshHostInput(InputEvent e) => _editor.SshHost = e.Value ?? string.Empty;
+
+    void OnEditorSshPortInput(InputEvent e) => _editor.SshPortText = e.Value ?? string.Empty;
+
+    void OnEditorSshUserInput(InputEvent e) => _editor.SshUsername = e.Value ?? string.Empty;
+
+    void OnEditorSshKeyPathInput(InputEvent e) => _editor.SshPrivateKeyPath = e.Value ?? string.Empty;
+
+    void OnEditorSshPassphraseInput(InputEvent e) => _editor.SshPassphrase = e.Value ?? string.Empty;
+
+    void OnEditorSshPasswordInput(InputEvent e) => _editor.SshPassword = e.Value ?? string.Empty;
+
+    void OnEditorSshLocalPortInput(InputEvent e) => _editor.SshLocalPortText = e.Value ?? string.Empty;
+
+    void OnEditorSshProxyCommandInput(InputEvent e) => _editor.SshProxyCommand = e.Value ?? string.Empty;
+
+    void SelectEditorDbType(string dbType) => _editor.SelectDbTypeFromPicker(dbType);
+
+    void EditorTypeNext(string? dbType = null) => _editor.GoToConnectionStep(dbType);
+
+    void EditorBackToPicker() => _editor.BackToDatabasePicker();
+
+    void SelectEditorCategory(string category) => _editor.SelectCategory(category);
+
+    void ToggleEditorFavorite(string dbType) => _editor.ToggleFavorite(dbType);
+
+    void SetEditorPickerView(string view) => _editor.PickerView = view;
+
+    void SetEditorTab(string tab) => _editor.ConfigTab = tab;
+
+    void SetEditorColor(string color) => _editor.Color = color;
+
+    void ToggleEditorTls() => _editor.TlsEnabled = !_editor.TlsEnabled;
+
+    void ToggleEditorLegacyTls() => _editor.PostgresLegacyTls = !_editor.PostgresLegacyTls;
+
+    void ToggleEditorShowSystemSchemas() => _editor.ShowSystemSchemas = !_editor.ShowSystemSchemas;
+
+    void ToggleEditorShowSystemDatabases() => _editor.ShowSystemDatabases = !_editor.ShowSystemDatabases;
+
+    void ToggleEditorSshEnabled() => _editor.SshEnabled = !_editor.SshEnabled;
+
+    void ToggleEditorSshExposeLan() => _editor.SshExposeLan = !_editor.SshExposeLan;
+
+    void ToggleEditorRedisInsecure() => _editor.RedisTlsInsecure = !_editor.RedisTlsInsecure;
+
+    void ToggleEditorMysqlCleartext() => _editor.MysqlCleartextPasswordAuth = !_editor.MysqlCleartextPasswordAuth;
+
+    void ToggleEditorShowNote() => _editor.ShowNote = !_editor.ShowNote;
+
+    void OnEditorSqliteCipherInput(InputEvent e) => _editor.SqliteCipherKey = e.Value ?? string.Empty;
+
+    void OnEditorSqliteExtensionsInput(InputEvent e) => _editor.SqliteExtensions = e.Value ?? string.Empty;
+
+    void OnEditorSshLayerNameInput(InputEvent e) => _editor.SshLayerName = e.Value ?? string.Empty;
+
+    void OnEditorSshTimeoutInput(InputEvent e) => _editor.SshConnectTimeoutText = e.Value ?? string.Empty;
+
+    void SelectEditorSshAuth(string method)
+    {
+        _editor.SshAuthMethod = method;
+        OpenList = string.Empty;
+    }
+
+    void CopyEditorUrl()
+    {
+        string url = _editorUrlPreview;
+        if (string.IsNullOrEmpty(url)) return;
+        ShowToast("连接 URL：" + url);
+    }
+
+    record EditorColorItem(string Key, string Value, string Label, string Style);
+
+    record EditorSelectOption(string Value, string Label, bool Active);
+
+    [Computed] IReadOnlyList<EditorColorItem> _editorColorOptions
+    {
+        get
+        {
+            var list = new List<EditorColorItem>
+            {
+                new EditorColorItem("none", "", "无颜色", "border-style: dashed;"),
+                new EditorColorItem("green", "#22c55e", "绿色", "background-color: #22c55e;"),
+                new EditorColorItem("yellow", "#eab308", "黄色", "background-color: #eab308;"),
+                new EditorColorItem("orange", "#f97316", "橙色", "background-color: #f97316;"),
+                new EditorColorItem("red", "#ef4444", "红色", "background-color: #ef4444;"),
+                new EditorColorItem("blue", "#3b82f6", "蓝色", "background-color: #3b82f6;"),
+                new EditorColorItem("purple", "#a855f7", "紫色", "background-color: #a855f7;"),
+            };
+            return list;
+        }
+    }
+
+    [Computed] IReadOnlyList<EditorSelectOption> _editorMysqlTlsOptions
+    {
+        get
+        {
+            string cur = _editor.MysqlTlsMode;
+            var keys = new (string Value, string Label)[]
+            {
+                ("disabled", "禁用"), ("preferred", "优先使用"), ("required", "必须使用"), ("verify_ca", "验证 CA"), ("verify_identity", "验证身份"),
+            };
+            var list = new List<EditorSelectOption>(keys.Length);
+            foreach (var (value, label) in keys) list.Add(new EditorSelectOption(value, label, value == cur));
+            return list;
+        }
+    }
+
+    [Computed] string _editorMysqlTlsLabel => _editor.MysqlTlsMode switch
+    {
+        "disabled" => "禁用",
+        "required" => "必须使用",
+        "verify_ca" => "验证 CA",
+        "verify_identity" => "验证身份",
+        _ => "优先使用",
+    };
+
+    [Computed] IReadOnlyList<EditorSelectOption> _editorPostgresTlsOptions
+    {
+        get
+        {
+            string cur = _editor.PostgresTlsMode;
+            var keys = new (string Value, string Label)[]
+            {
+                ("disable", "禁用"), ("prefer", "优先使用"), ("require", "必须使用"), ("verify-ca", "验证 CA"), ("verify-full", "完整验证"),
+            };
+            var list = new List<EditorSelectOption>(keys.Length);
+            foreach (var (value, label) in keys) list.Add(new EditorSelectOption(value, label, value == cur));
+            return list;
+        }
+    }
+
+    [Computed] string _editorPostgresTlsLabel => _editor.PostgresTlsMode switch
+    {
+        "disable" => "禁用",
+        "require" => "必须使用",
+        "verify-ca" => "验证 CA",
+        "verify-full" => "完整验证",
+        _ => "优先使用",
+    };
+
+    [Computed] IReadOnlyList<EditorSelectOption> _editorSshAuthOptions
+    {
+        get
+        {
+            string cur = _editor.SshAuthMethod;
+            var keys = new (string Value, string Label)[]
+            {
+                ("password", "密码"), ("key", "私钥"), ("key+password", "私钥 + 密码"), ("agent", "使用 ssh-agent"), ("none", "无认证"),
+            };
+            var list = new List<EditorSelectOption>(keys.Length);
+            foreach (var (value, label) in keys) list.Add(new EditorSelectOption(value, label, value == cur));
+            return list;
+        }
+    }
+
+    [Computed] string _editorSshAuthLabel => _editor.SshAuthMethod switch
+    {
+        "key" => "私钥",
+        "key+password" => "私钥 + 密码",
+        "agent" => "使用 ssh-agent",
+        "none" => "无认证",
+        _ => "密码",
+    };
+
+    void ToggleEditorSshAuth(string method) => _editor.SshAuthMethod = method;
+
+    void SetEditorNumber(string field, string value)
+    {
+        int n = int.TryParse(value?.Trim(), out int parsed) ? parsed : 0;
+        if (n < 0) n = 0;
+        switch (field)
+        {
+            case "connectTimeout": _editor.ConnectTimeoutSecs = n; break;
+            case "queryTimeout": _editor.QueryTimeoutSecs = n; break;
+            case "writeTimeout": _editor.WriteTimeoutSecs = n; break;
+            case "idleTimeout": _editor.IdleTimeoutSecs = n; break;
+            case "idleDisconnect": _editor.IdleDisconnectSecs = n; break;
+            case "keepalive": _editor.KeepaliveIntervalSecs = n; break;
+        }
+    }
+
+    void OnEditorNumberInput(string field, InputEvent e) => SetEditorNumber(field, e.Value ?? string.Empty);
+
+    void OnEditorNumberInput2(InputEvent e, string field) => SetEditorNumber(field, e.Value ?? string.Empty);
+
+    void OnEditorNumberInputConnect(InputEvent e) => SetEditorNumber("connectTimeout", e.Value ?? string.Empty);
+
+    void OnEditorNumberInputQuery(InputEvent e) => SetEditorNumber("queryTimeout", e.Value ?? string.Empty);
+
+    void OnEditorNumberInputWrite(InputEvent e) => SetEditorNumber("writeTimeout", e.Value ?? string.Empty);
+
+    void OnEditorNumberInputIdle(InputEvent e) => SetEditorNumber("idleTimeout", e.Value ?? string.Empty);
+
+    void OnEditorNumberInputIdleDisconnect(InputEvent e) => SetEditorNumber("idleDisconnect", e.Value ?? string.Empty);
+
+    void OnEditorNumberInputKeepalive(InputEvent e) => SetEditorNumber("keepalive", e.Value ?? string.Empty);
+
+    /// <summary>dbx applyConnectionUrl：解析连接串并回填表单字段。</summary>
+    void ApplyEditorConnectionUrl()
+    {
+        string text = _editor.ConnectionUrlInput.Trim();
+        if (text.Length == 0) return;
+        try
+        {
+            var uri = new Uri(text);
+            string scheme = uri.Scheme.ToLowerInvariant();
+            string mapped = scheme switch
+            {
+                "postgresql" or "postgres" => "postgres",
+                "mysql" => "mysql",
+                "redis" or "rediss" => "redis",
+                "sqlite" => "sqlite",
+                "mssql" or "sqlserver" => "sqlserver",
+                _ => scheme,
+            };
+            if (AppServices.Core.ConnectionTypes.Find(mapped) is { } d) _editor.DbType = d.DbType;
+            if (mapped == "sqlite")
+            {
+                _editor.Database = uri.AbsolutePath.StartsWith('/') && uri.AbsolutePath.Length > 1 && !uri.AbsolutePath.StartsWith("/abs", StringComparison.Ordinal) ? Uri.UnescapeDataString(uri.AbsolutePath.TrimStart('/')) : Uri.UnescapeDataString(uri.AbsolutePath);
+                if (text.Contains(":memory:")) _editor.Database = ":memory:";
+                _editor.UrlParams = uri.Query.TrimStart('?');
+            }
+            else
+            {
+                if (!string.IsNullOrEmpty(uri.Host)) _editor.Host = Uri.UnescapeDataString(uri.Host);
+                if (!uri.IsDefaultPort && uri.Port > 0) _editor.PortText = uri.Port.ToString();
+                string userInfo = uri.UserInfo;
+                int colon = userInfo.IndexOf(':');
+                if (colon >= 0)
+                {
+                    _editor.Username = Uri.UnescapeDataString(userInfo[..colon]);
+                    _editor.Password = Uri.UnescapeDataString(userInfo[(colon + 1)..]);
+                }
+                else if (userInfo.Length > 0) _editor.Username = Uri.UnescapeDataString(userInfo);
+                string dbPath = Uri.UnescapeDataString(uri.AbsolutePath.TrimStart('/'));
+                if (dbPath.Length > 0) _editor.Database = dbPath;
+                _editor.UrlParams = uri.Query.TrimStart('?');
+            }
+            _editor.ErrorText = string.Empty;
+        }
+        catch
+        {
+            _editor.ErrorText = "解析连接 URL 失败：无效的连接 URL";
+        }
+    }
+
+    void ToggleEditorDropdown(string name) => OpenList = OpenList == name ? string.Empty : name;
+
+    void SetEditorMysqlTlsMode(string mode)
+    {
+        _editor.MysqlTlsMode = mode;
+        OpenList = string.Empty;
+    }
+
+    void SetEditorPostgresTlsMode(string mode)
+    {
+        _editor.PostgresTlsMode = mode;
+        OpenList = string.Empty;
+    }
 
     void CancelEditor() => _editor.Close();
 
@@ -668,30 +2623,90 @@
         _shell.SelectView("data");
     }
 
-    void PrevPage()
+    /// <summary>点击执行/停止按钮（对应 dbx EditorToolbar.onExecuteClick）：执行中→取消，否则执行。</summary>
+    void OnExecuteOrCancelClick()
+    {
+        if (_query.IsCancelling) return;
+        if (_query.IsExecuting) { _ = _query.CancelAsync(); return; }
+        RunQuery();
+    }
+
+    bool TryGetActiveTable(out string connectionId, out string table)
     {
         string key = _connections.ActiveTableKey;
         int idx = key.IndexOf('|');
-        if (idx <= 0) return;
-        int next = Math.Max(0, _query.DataOffset - _query.DataPageSize);
-        _ = _query.LoadTableDataAsync(key[..idx], key[(idx + 1)..], next);
+        if (idx <= 0) { connectionId = string.Empty; table = string.Empty; return false; }
+        connectionId = key[..idx];
+        table = key[(idx + 1)..];
+        return true;
+    }
+
+    void LoadDataPage(int offset)
+    {
+        if (!TryGetActiveTable(out string conn, out string table)) return;
+        _ = _query.LoadTableDataAsync(conn, table, Math.Max(0, offset));
+    }
+
+    void PrevPage()
+    {
+        if (_query.DataLoading || !TryGetActiveTable(out _, out _)) return;
+        int size = _query.DataPageSize > 0 ? _query.DataPageSize : 100;
+        LoadDataPage(Math.Max(0, _query.DataOffset - size));
     }
 
     void NextPage()
     {
-        string key = _connections.ActiveTableKey;
-        int idx = key.IndexOf('|');
-        if (idx <= 0) return;
-        int next = _query.DataOffset + _query.DataPageSize;
-        _ = _query.LoadTableDataAsync(key[..idx], key[(idx + 1)..], next);
+        if (_query.DataLoading || !TryGetActiveTable(out _, out _)) return;
+        if (!HasLaterPage) return;
+        int size = _query.DataPageSize > 0 ? _query.DataPageSize : 100;
+        LoadDataPage(_query.DataOffset + size);
     }
 
-    void RefreshData()
+    void FirstPage()
     {
-        string key = _connections.ActiveTableKey;
-        int idx = key.IndexOf('|');
-        if (idx <= 0) return;
-        _ = _query.LoadTableDataAsync(key[..idx], key[(idx + 1)..], _query.DataOffset);
+        if (_query.DataLoading) return;
+        LoadDataPage(0);
+    }
+
+    void LastPage()
+    {
+        if (_query.DataLoading || !TryGetActiveTable(out _, out _)) return;
+        if (!HasLaterPage) return;
+        long? pages = _query.DataTotalPages;
+        int size = _query.DataPageSize > 0 ? _query.DataPageSize : 100;
+        if (pages is not long p) return;
+        LoadDataPage((int)((Math.Max(1, p) - 1) * size));
+    }
+
+    void RefreshData() => LoadDataPage(_query.DataOffset);
+
+    /// <summary>每页行数选项点击：设定页大小并回到第一页加载。</summary>
+    void OnDataPageSizeClick(int value)
+    {
+        if (!TryGetActiveTable(out string conn, out string table)) return;
+        ApplyPageSizeValue(value.ToString(), conn, table);
+    }
+
+    void OnCustomPageSizeInput(InputEvent e) => CustomPageSizeText = e.Value ?? string.Empty;
+
+    void OnCustomPageSizeKeyDown(KeyEvent e)
+    {
+        if (e.Key == "Enter") ApplyCustomPageSize();
+    }
+
+    /// <summary>应用自定义行数（对应 dbx 自定义行数输入 + 确认）。</summary>
+    void ApplyCustomPageSize()
+    {
+        if (!TryGetActiveTable(out string conn, out string table)) return;
+        ApplyPageSizeValue(CustomPageSizeText, conn, table);
+    }
+
+    void ApplyPageSizeValue(string? text, string connectionId, string table)
+    {
+        int size = DbDeck.Core.Services.ResultPagination.NormalizePageSize(text, _query.DataPageSize > 0 ? _query.DataPageSize : 100);
+        _query.DataPageSize = size;
+        CustomPageSizeText = size.ToString();
+        _ = _query.LoadTableDataAsync(connectionId, table, 0);
     }
 
     void RunQuery() => _ = _query.ExecuteAsync();
@@ -717,9 +2732,31 @@
 
     void OnSqlKeyDown(KeyEvent e)
     {
+        // Ctrl+Enter（macOS 为 Cmd+Enter）执行查询；与 dbx 编辑器快捷键一致。
+        if (e.Key == "Enter" && e.HasPrimaryModifier)
+        {
+            e.PreventDefault();
+            if (!_query.IsExecuting) RunQuery();
+        }
     }
 
+    record PageSizeOption(int Value, string Option, string Label, bool Selected);
+
     record EditorTypeItem(string DbType, string Label, bool Active);
+
+    record SettingsCategoryItem(string Key, string Label, bool Active);
+
+    record LocaleRow(string Value, string Flag, string Label, bool Active);
+
+    record PaletteRow(string Value, string Label, string PreviewColor, bool Active);
+
+    record OptionRow(double Scale, string Value, string Label, bool Active);
+
+    record FontRow(string Key, string Value, string Label, bool Active, string Style = "");
+
+    record FontPickerModel(string Key, string SelectedLabel, string SelectedRaw, IReadOnlyList<FontRow> Rows, string CustomValue, bool CanSelectCustom);
+
+    record CustomColorRow(string Key, string Label, string Value);
 
     record TableItem(string Key, string Name, string Icon, string ConnectionId, string TableName, bool Active);
 

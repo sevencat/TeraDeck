@@ -11,6 +11,7 @@ namespace DbDeck.Core.Persistence;
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(ConnectionConfig))]
 [JsonSerializable(typeof(AppSettings))]
+[JsonSerializable(typeof(AppCustomUiColors))]
 [JsonSerializable(typeof(List<ConnectionConfig>))]
 [JsonSerializable(typeof(QueryResult))]
 [JsonSerializable(typeof(ConnectionTestResult))]

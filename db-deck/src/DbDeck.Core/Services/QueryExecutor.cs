@@ -12,21 +12,31 @@ public sealed class QueryExecutor
 {
     private readonly ConnectionManager _connections;
     private readonly StateStore _state;
+    private readonly QueryCancelRegistry _cancel;
 
-    public QueryExecutor(ConnectionManager connections, StateStore state)
+    public QueryExecutor(ConnectionManager connections, StateStore state, QueryCancelRegistry? cancelRegistry = null)
     {
         _connections = connections;
         _state = state;
+        _cancel = cancelRegistry ?? new QueryCancelRegistry();
     }
 
-    /// <summary>在当前连接会话执行单条 SQL，并把执行记录写入查询历史。</summary>
-    public async Task<QueryResult> ExecuteAsync(string connectionId, string sql, QueryExecutionOptions? options = null, string? database = null, CancellationToken cancellationToken = default)
+    /// <summary>运行中查询注册表：供 UI 按 executionId 取消执行与等待终态。</summary>
+    public QueryCancelRegistry RunningQueries => _cancel;
+
+    /// <summary>在当前连接会话执行单条 SQL，并把执行记录写入查询历史；提供 executionId 时登记到 <see cref="RunningQueries"/> 以便取消。</summary>
+    public async Task<QueryResult> ExecuteAsync(string connectionId, string sql, QueryExecutionOptions? options = null, string? database = null, CancellationToken cancellationToken = default, string? executionId = null)
     {
         IDatabaseSession session = GetSession(connectionId);
+        QueryRegistration? registration = RegisterExecution(executionId, connectionId, database ?? session.CurrentDatabase);
+        using CancellationTokenSource? linked = registration is null ? null : CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, registration.Token);
+        CancellationToken token = linked?.Token ?? cancellationToken;
         var sw = Stopwatch.StartNew();
+        Exception? error = null;
         try
         {
-            QueryResult result = await session.ExecuteQueryAsync(sql, options ?? new QueryExecutionOptions(), cancellationToken).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            QueryResult result = await session.ExecuteQueryAsync(sql, options ?? new QueryExecutionOptions(), token).ConfigureAwait(false);
             sw.Stop();
             long rowCount = result.Rows.Count > 0 ? result.Rows.Count : result.AffectedRows;
             AddHistory(connectionId, database ?? session.CurrentDatabase, sql, QueryStatus.Success, result.ExecutionTimeMs > 0 ? result.ExecutionTimeMs : sw.Elapsed.TotalMilliseconds, rowCount, null);
@@ -34,20 +44,31 @@ public sealed class QueryExecutor
         }
         catch (Exception ex)
         {
+            error = ex;
             sw.Stop();
             AddHistory(connectionId, database ?? session.CurrentDatabase, sql, ex is OperationCanceledException ? QueryStatus.Cancelled : QueryStatus.Error, sw.Elapsed.TotalMilliseconds, 0, ex.Message);
             throw;
         }
+        finally
+        {
+            registration?.FinishWithDatabaseResult(error);
+            linked?.Dispose();
+        }
     }
 
     /// <summary>执行可能包含多条语句的 SQL 脚本，逐条返回结果；整段脚本记入一条历史。</summary>
-    public async Task<List<SqlStatementResult>> ExecuteMultiAsync(string connectionId, string sql, QueryExecutionOptions? options = null, string? database = null, CancellationToken cancellationToken = default)
+    public async Task<List<SqlStatementResult>> ExecuteMultiAsync(string connectionId, string sql, QueryExecutionOptions? options = null, string? database = null, CancellationToken cancellationToken = default, string? executionId = null)
     {
         IDatabaseSession session = GetSession(connectionId);
+        QueryRegistration? registration = RegisterExecution(executionId, connectionId, database ?? session.CurrentDatabase);
+        using CancellationTokenSource? linked = registration is null ? null : CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, registration.Token);
+        CancellationToken token = linked?.Token ?? cancellationToken;
         var sw = Stopwatch.StartNew();
+        Exception? error = null;
         try
         {
-            List<SqlStatementResult> results = await session.ExecuteMultiAsync(sql, options ?? new QueryExecutionOptions(), cancellationToken).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            List<SqlStatementResult> results = await session.ExecuteMultiAsync(sql, options ?? new QueryExecutionOptions(), token).ConfigureAwait(false);
             sw.Stop();
             SqlStatementResult? failed = results.FirstOrDefault(r => !r.Success);
             long rows = results.Where(r => r.Success).Sum(r => r.Result?.Rows.Count ?? 0);
@@ -56,10 +77,23 @@ public sealed class QueryExecutor
         }
         catch (Exception ex)
         {
+            error = ex;
             sw.Stop();
             AddHistory(connectionId, database ?? session.CurrentDatabase, sql, ex is OperationCanceledException ? QueryStatus.Cancelled : QueryStatus.Error, sw.Elapsed.TotalMilliseconds, 0, ex.Message);
             throw;
         }
+        finally
+        {
+            registration?.FinishWithDatabaseResult(error);
+            linked?.Dispose();
+        }
+    }
+
+    private QueryRegistration? RegisterExecution(string? executionId, string connectionId, string? database)
+    {
+        if (string.IsNullOrWhiteSpace(executionId)) return null;
+        QueryTaskMetadata metadata = QueryTaskMetadata.Query(connectionId, database, executionId);
+        return _cancel.RegisterTask(executionId, metadata, rememberCompletion: true);
     }
 
     public IDatabaseSession GetSession(string connectionId) =>
@@ -88,6 +122,38 @@ public sealed class QueryExecutor
 
     public Task<QueryResult> GetTableDataAsync(string connectionId, string? database, string? schema, string table, int limit = 100, int offset = 0, string? orderBy = null, string? where = null, CancellationToken cancellationToken = default) =>
         GetSession(connectionId).GetTableDataAsync(database, schema, table, limit, offset, orderBy, where, cancellationToken);
+
+    /// <summary>
+    /// 读取表数据的一页（对应 dbx <c>refreshDataTabInternal</c> 的 <c>pagination:{limit,offset}</c>）：
+    /// 以 limit+1 探测是否还有下一页，并统计总行数（统计失败时 TotalRows=-1）。
+    /// </summary>
+    public async Task<TableDataPage> GetTableDataPageAsync(string connectionId, string? database, string? schema, string table, int limit, int offset, string? orderBy = null, string? where = null, CancellationToken cancellationToken = default)
+    {
+        IDatabaseSession session = GetSession(connectionId);
+        int size = ResultPagination.NormalizePageSize(limit);
+        int start = Math.Max(0, offset);
+        QueryResult result = await session.GetTableDataAsync(database, schema, table, size + 1, start, orderBy, where, cancellationToken).ConfigureAwait(false);
+        bool hasMore = result.Rows.Count > size;
+        if (hasMore)
+        {
+            result.Rows.RemoveAt(result.Rows.Count - 1);
+            if (result.RawRows.Count > size) result.RawRows.RemoveAt(result.RawRows.Count - 1);
+        }
+        long total = -1;
+        try { total = await session.CountTableRowsAsync(database, schema, table, where, cancellationToken).ConfigureAwait(false); }
+        catch (OperationCanceledException) { throw; }
+        catch { }
+        if (total >= 0) hasMore = start + result.Rows.Count < total;
+        return new TableDataPage
+        {
+            Result = result,
+            Table = table,
+            Offset = start,
+            PageSize = size,
+            TotalRows = total,
+            HasMore = hasMore,
+        };
+    }
 
     public Task<long> CountTableRowsAsync(string connectionId, string? database, string? schema, string table, string? where = null, CancellationToken cancellationToken = default) =>
         GetSession(connectionId).CountTableRowsAsync(database, schema, table, where, cancellationToken);
@@ -146,10 +212,21 @@ public sealed class SettingsService
 
     public AppSettings Save(AppSettings settings)
     {
+        settings = WithNormalizedDefaults(settings);
         _current = settings;
         _state.SaveSettings(settings);
         return settings;
     }
+
+    /// <summary>
+    /// dbx <c>normalizeEditorSettings</c> / <c>DEFAULT_EDITOR_SETTINGS</c>：空字体值回退默认栈。
+    /// dbx 中 <c>uiFontFamily</c>（""，界面使用 DBX 默认）与 <c>tableFontFamily</c>（""，网格使用默认栈）的空串本身是有意义的
+    /// “未自定义”哨兵，必须原样保留；只有编辑器字体 <c>fontFamily</c> 的默认值是等宽默认栈 <see cref="AppFonts.DefaultMonoFontFamily"/>。
+    /// </summary>
+    public static AppSettings WithNormalizedDefaults(AppSettings settings) => settings with
+    {
+        EditorFontFamily = string.IsNullOrWhiteSpace(settings.EditorFontFamily) ? AppFonts.DefaultMonoFontFamily : settings.EditorFontFamily,
+    };
 
     public AppSettings Update(Func<AppSettings, AppSettings> mutate) => Save(mutate(_current));
 }

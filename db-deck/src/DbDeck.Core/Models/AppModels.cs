@@ -1,3 +1,5 @@
+using DbDeck.Core.Services;
+
 namespace DbDeck.Core.Models;
 
 /// <summary>数据库能力开关（对应 dbx 连接描述符 <c>capabilities</c>）。</summary>
@@ -95,7 +97,7 @@ public sealed record AppSettings
 
     public string FontFamily { get; init; } = "system";
 
-    public string EditorFontFamily { get; init; } = "JetBrains Mono";
+    public string EditorFontFamily { get; init; } = AppFonts.DefaultMonoFontFamily;
 
     public int EditorTabSize { get; init; } = 2;
 
@@ -128,6 +130,49 @@ public sealed record AppSettings
     public int DefaultPageSize { get; init; } = 100;
 
     public string DefaultDriver { get; init; } = "mysql";
+
+    // ---- 外观（dbx appAppearance / appTheme / appFonts）----
+
+    /// <summary>配色主题（dbx <c>themePalette</c>）：pearl | mist | graphite | cobalt | sage | amber | blush | vscode | idea | xcode | jetbrains | cursor | claude | custom。</summary>
+    public string ThemePalette { get; init; } = "pearl";
+
+    /// <summary>圆角样式（dbx <c>cornerStyle</c>）：none | small | large。</summary>
+    public string CornerStyle { get; init; } = "large";
+
+    /// <summary>自定义配色（亮色编辑集，dbx <c>customUiColors</c>）；null 时取亮色默认值。</summary>
+    public AppCustomUiColors? CustomUiColors { get; init; }
+
+    /// <summary>自定义配色（深色编辑集，dbx <c>customUiColorsDark</c>）；null 时取深色默认值。</summary>
+    public AppCustomUiColors? CustomUiColorsDark { get; init; }
+
+    /// <summary>界面字体（dbx <c>uiFontFamily</c>，CSS 字体栈）。</summary>
+    public string UiFontFamily { get; init; } = AppFonts.DefaultUiFontFamily;
+
+    /// <summary>查询结果网格字体（dbx <c>tableFontFamily</c>，CSS 字体栈）。</summary>
+    public string TableFontFamily { get; init; } = AppFonts.DefaultDataGridFontFamily;
+
+    /// <summary>界面缩放（dbx <c>uiScale</c>，0.7..2）。</summary>
+    public double UiScale { get; init; } = 1;
+
+    /// <summary>字体平滑（dbx <c>fontSmoothing</c>）。</summary>
+    public bool FontSmoothing { get; init; }
+
+    /// <summary>执行模式（dbx <c>executeMode</c>）：current | all。</summary>
+    public string ExecuteMode { get; init; } = "current";
+
+    // ---- 编辑器（dbx editorSettings）----
+
+    /// <summary>SQL 行高（dbx <c>sqlLineHeight</c>，1.2..2.4，步进 0.1）。</summary>
+    public double SqlLineHeight { get; init; } = 1.6;
+
+    /// <summary>编辑器主题（dbx <c>theme</c>，取值见 <see cref="SettingsTransfer.EditorThemeValues"/>）；与外观 <see cref="Theme"/> 无关。</summary>
+    public string EditorTheme { get; init; } = "app";
+
+    /// <summary>执行危险 SQL 前确认（dbx <c>confirmDangerousSqlExecution</c>）。</summary>
+    public bool ConfirmDangerousSqlExecution { get; init; } = true;
+
+    /// <summary>关闭含未保存 SQL 的标签页前确认（dbx <c>confirmUnsavedSqlClose</c>）。</summary>
+    public bool ConfirmUnsavedSqlClose { get; init; } = true;
 }
 
 /// <summary>查询历史条目（dbx <c>QueryHistoryItem</c>）。</summary>

@@ -11,6 +11,9 @@
     <PackageVersion Include="AwAUI.Desktop.macOS" Version="$(AwAUIVersion)" />
     <PackageVersion Include="AwAUI.Desktop.Linux" Version="$(AwAUIVersion)" />
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.1" />
+    <PackageVersion Include="MySqlConnector" Version="2.6.2" />
+    <PackageVersion Include="Npgsql" Version="10.0.3" />
+    <PackageVersion Include="Microsoft.Data.SqlClient" Version="7.0.4" />
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="3.11.0" />
     <PackageVersion Include="SSH.NET" Version="2026.0.1" />

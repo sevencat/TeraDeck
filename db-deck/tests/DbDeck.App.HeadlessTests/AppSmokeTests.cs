@@ -100,10 +100,36 @@ public sealed class AppSmokeTests
             Assert.True(app.Editor.IsOpen);
             Assert.Contains(app.All(), e => HasClass(e, "td-modal"));
 
+            // dbx 两步式对话框：新建连接先进入数据库类型选择器，点击“下一步”才进入配置表单。
+            Assert.Equal("select", app.Editor.DialogStep);
+            Assert.Contains(app.All(), e => HasClass(e, "td-picker__toolbar"));
+            app.Click(app.All().First(e => e.GetType().Name == "TextNodeElement" && e.TextContent.Trim() == "下一步"));
+            Assert.Equal("config", app.Editor.DialogStep);
+            Assert.Contains(app.All(), e => HasClass(e, "td-conn-dialog__tabs"));
+
+            // 仍要求填写数据库名的类型（如 PostgreSQL）留空时给出校验提示。
+            app.Editor.SelectDbTypeFromPicker("postgres");
             app.Editor.Database = "";
             app.Click(app.All().First(e => e.GetType().Name == "TextNodeElement" && e.TextContent.Trim() == "保存"));
             Assert.True(app.Editor.IsOpen);
             Assert.Contains("数据库名不能为空", app.RootElement.TextContent);
+
+            // MySQL 允许数据库名留空（使用服务器默认库）。
+            app.Editor.DbType = "mysql";
+            app.Editor.Database = "";
+            Assert.NotNull(app.Editor.TryBuild(out _));
+
+            // Redis 数据库编号必须是大于等于 0 的整数。
+            app.Editor.DbType = "redis";
+            app.Editor.Database = "abc";
+            Assert.Null(app.Editor.TryBuild(out string? redisErr));
+            Assert.Contains("整数编号", redisErr);
+            app.Editor.Database = "";
+            ConnectionConfig redisCfg = app.Editor.TryBuild(out _)!;
+            Assert.NotNull(redisCfg);
+            app.Editor.Database = "3";
+            redisCfg = app.Editor.TryBuild(out _)!;
+            Assert.Equal("3", redisCfg.Database);
 
             app.Editor.DbType = "sqlite";
             app.Editor.Database = TempDbPath();

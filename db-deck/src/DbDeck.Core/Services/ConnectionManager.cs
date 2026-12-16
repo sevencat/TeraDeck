@@ -65,9 +65,10 @@ public sealed class ConnectionManager : IAsyncDisposable
         try
         {
             IDatabaseDriver driver = _drivers.Get(config.DbType);
-            (ConnectionEndpoint endpoint, SshTunnel? opened) = await ResolveEndpointAsync(config, cancellationToken).ConfigureAwait(false);
+            ConnectionConfig effective = await ResolveTestConfigAsync(config).ConfigureAwait(false);
+            (ConnectionEndpoint endpoint, SshTunnel? opened) = await ResolveEndpointAsync(effective, cancellationToken).ConfigureAwait(false);
             tunnel = opened;
-            ConnectionTestResult result = await driver.TestConnectionAsync(config with { Host = endpoint.Host, Port = endpoint.Port }, cancellationToken).ConfigureAwait(false);
+            ConnectionTestResult result = await driver.TestConnectionAsync(effective with { Host = endpoint.Host, Port = endpoint.Port }, cancellationToken).ConfigureAwait(false);
             return result with { LatencyMs = sw.Elapsed.TotalMilliseconds };
         }
         catch (Exception ex)
@@ -78,6 +79,36 @@ public sealed class ConnectionManager : IAsyncDisposable
         {
             if (tunnel is not null) await tunnel.DisposeAsync().ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// 连接测试的凭据解析（对应 dbx <c>credentials.rs::restore</c>）：
+    /// 调用方显式携带的明文密码优先（编辑器里新输入的密码直接用于测试）；
+    /// 调用方未携带密码时，沿用已保存配置（解密后的）密码；若调用方与已保存配置都关闭了
+    /// “保存密码”（<see cref="ConnectionConfig.SavePassword"/> 为 false），则视为无密码。
+    /// 已保存配置的其它字段用于补齐调用方留空的项。
+    /// </summary>
+    private Task<ConnectionConfig> ResolveTestConfigAsync(ConnectionConfig config)
+    {
+        if (string.IsNullOrEmpty(config.Id)) return Task.FromResult(config);
+        ConnectionConfig? saved = ListConfigs().FirstOrDefault(c => c.Id == config.Id);
+        if (saved is null) return Task.FromResult(config);
+        string password = !string.IsNullOrEmpty(config.Password)
+            ? config.Password
+            : config.SavePassword || saved.SavePassword ? saved.Password : "";
+        ConnectionConfig merged = saved with
+        {
+            Name = string.IsNullOrEmpty(config.Name) ? saved.Name : config.Name,
+            Database = string.IsNullOrEmpty(config.Database) ? saved.Database : config.Database,
+            Host = string.IsNullOrEmpty(config.Host) ? saved.Host : config.Host,
+            Port = config.Port > 0 ? config.Port : saved.Port,
+            Username = string.IsNullOrEmpty(config.Username) ? saved.Username : config.Username,
+            Password = password,
+            AttachedDatabases = config.AttachedDatabases.Count > 0 ? config.AttachedDatabases : saved.AttachedDatabases,
+            UrlParams = config.UrlParams ?? saved.UrlParams,
+            SavePassword = config.SavePassword || saved.SavePassword,
+        };
+        return Task.FromResult(merged);
     }
 
     public async Task<ConnectionResponse> ConnectAsync(ConnectionConfig config, CancellationToken cancellationToken = default)

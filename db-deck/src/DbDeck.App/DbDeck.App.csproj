@@ -30,12 +30,16 @@
 
   <ItemGroup>
     <AwAUIGlobalStylesheet Include="Styles\app.css" />
+    <AwAUIGlobalStylesheet Include="Styles\palettes.css" />
+    <AwAUIGlobalStylesheet Include="Styles\rules.css" />
   </ItemGroup>
 
   <ItemGroup>
     <AwAUIMarkupAdditionalFiles Include="App.awaui" />
     <AwAUIMarkupAdditionalFiles Include="_Imports.awaui" />
     <AwAUIMarkupAdditionalFiles Include="Styles\app.css" />
+    <AwAUIMarkupAdditionalFiles Include="Styles\palettes.css" />
+    <AwAUIMarkupAdditionalFiles Include="Styles\rules.css" />
   </ItemGroup>
   <Target Name="GetDbDeckAwAUIMarkupFiles" Returns="@(AwAUIMarkupAdditionalFiles->'%(FullPath)')" />
 </Project>

@@ -19,6 +19,9 @@ public sealed partial class ShellStore : ReactiveStore
 
     [State("就绪")] public partial string StatusText { get; set; }
 
+    /// <summary>系统是否偏好深色（由平台设置同步）；仅当主题为 system 时参与 <see cref="IsDark"/> 解析。</summary>
+    [State(false)] public partial bool SystemPrefersDark { get; set; }
+
     public void ToggleSidebar() => SidebarVisible = !SidebarVisible;
 
     public void ToggleDark() => IsDark = !IsDark;

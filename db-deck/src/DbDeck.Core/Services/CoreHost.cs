@@ -12,6 +12,7 @@ public sealed class CoreHost : IAsyncDisposable
     public DriverRegistry Drivers { get; }
     public ConnectionManager Connections { get; }
     public QueryExecutor Queries { get; }
+    public QueryCancelRegistry RunningQueries { get; }
     public SettingsService Settings { get; }
     public HistoryService History { get; }
     public SavedSqlService SavedSql { get; }
@@ -20,13 +21,14 @@ public sealed class CoreHost : IAsyncDisposable
     public AppPaths Paths { get; }
 
     private CoreHost(ServiceRegistry services, DriverRegistry drivers, ConnectionManager connections, QueryExecutor queries,
-        SettingsService settings, HistoryService history, SavedSqlService savedSql, ConnectionTypeRegistry connectionTypes,
+        QueryCancelRegistry runningQueries, SettingsService settings, HistoryService history, SavedSqlService savedSql, ConnectionTypeRegistry connectionTypes,
         StateStore state, AppPaths paths)
     {
         Services = services;
         Drivers = drivers;
         Connections = connections;
         Queries = queries;
+        RunningQueries = runningQueries;
         Settings = settings;
         History = history;
         SavedSql = savedSql;
@@ -58,10 +60,15 @@ public sealed class CoreHost : IAsyncDisposable
         if (drivers.All.Count == 0)
         {
             drivers.Register(new SqliteDriver());
+            drivers.Register(new MysqlDriver());
+            drivers.Register(new PostgresDriver());
+            drivers.Register(new SqlServerDriver());
+            drivers.Register(new RedisDriver());
         }
         ConnectionTypeRegistry types = ConnectionTypeRegistry.Load();
         var connections = new ConnectionManager(drivers, state);
-        var queries = new QueryExecutor(connections, state);
+        var runningQueries = new QueryCancelRegistry();
+        var queries = new QueryExecutor(connections, state, runningQueries);
         var settings = new SettingsService(state);
         var history = new HistoryService(state);
         var savedSql = new SavedSqlService(state);
@@ -71,13 +78,14 @@ public sealed class CoreHost : IAsyncDisposable
         services.AddSingleton(drivers);
         services.AddSingleton(types);
         services.AddSingleton(connections);
+        services.AddSingleton(runningQueries);
         services.AddSingleton(queries);
         services.AddSingleton(settings);
         services.AddSingleton(history);
         services.AddSingleton(savedSql);
         services.Freeze();
 
-        return new CoreHost(services, drivers, connections, queries, settings, history, savedSql, types, state, paths);
+        return new CoreHost(services, drivers, connections, queries, runningQueries, settings, history, savedSql, types, state, paths);
     }
 
     public async ValueTask DisposeAsync()

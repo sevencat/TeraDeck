@@ -1,0 +1,165 @@
+namespace DbDeck.Core.Services;
+
+/// <summary>快捷键定义（逐条转写自 dbx <c>lib/editor/shortcutRegistry.ts</c> 的 <c>SHORTCUT_DEFINITIONS</c>，共 128 项）。
+/// 平台相关默认键取 Windows/Linux 取值（DbDeck 目标平台）。</summary>
+public static class ShortcutRegistry
+{
+    /// <summary>快捷键作用域（与 dbx <c>ShortcutScope</c> 一致）。</summary>
+    public static IReadOnlyList<string> Scopes { get; } = ["global", "debug", "editor", "grid", "search", "sidebar"];
+
+    public static IReadOnlyList<ShortcutDefinition> Definitions { get; } =
+    [
+        new("stepInto", "plDebug.toolbar.stepIn", "debug", "Mod+I"),
+        new("stepOut", "plDebug.toolbar.stepOut", "debug", "Mod+O"),
+        new("stepOver", "plDebug.toolbar.stepOver", "debug", "Mod+P"),
+        new("scrollLineUp", "settings.shortcutScrollLineUp", "editor", "Ctrl+ArrowUp"),
+        new("scrollLineDown", "settings.shortcutScrollLineDown", "editor", "Ctrl+ArrowDown"),
+        new("executeSql", "settings.shortcutExecuteSql", "editor", "Mod+Enter"),
+        new("executeAllSql", "settings.shortcutExecuteAllSql", "editor", "Alt+X"),
+        new("executeSqlInNewResultTab", "settings.shortcutExecuteSqlInNewResultTab", "editor", "Mod+\\"),
+        new("explainSql", "toolbar.explainPlan", "editor", "Mod+E"),
+        new("formatSql", "settings.shortcutFormatSql", "editor", "Shift+Mod+F"),
+        new("expandSelectStar", "settings.shortcutExpandSelectStar", "editor", "Mod+Shift+X"),
+        new("toggleLineComment", "settings.shortcutToggleLineComment", "editor", "Mod+/"),
+        new("toggleLineCommentAndAdvance", "settings.shortcutToggleLineCommentAndAdvance", "editor", ""),
+        new("toggleBlockComment", "settings.shortcutToggleBlockComment", "editor", "Shift+Alt+A"),
+        new("saveSql", "settings.shortcutSaveSql", "editor", "Mod+S"),
+        new("acceptCompletion", "settings.shortcutAcceptCompletion", "editor", "Tab"),
+        new("triggerCompletion", "settings.shortcutTriggerCompletion", "editor", "Alt+/"),
+        new("previousCompletion", "settings.shortcutPreviousCompletion", "editor", "Ctrl+P"),
+        new("nextCompletion", "settings.shortcutNextCompletion", "editor", "Ctrl+N"),
+        new("indentMore", "settings.shortcutIndentMore", "editor", ""),
+        new("indentLess", "settings.shortcutIndentLess", "editor", "Shift+Tab"),
+        new("insertLineBelow", "settings.shortcutInsertLineBelow", "editor", "Shift+Enter"),
+        new("joinLines", "settings.shortcutJoinLines", "editor", "Mod+J"),
+        new("duplicateLine", "settings.shortcutDuplicateLine", "editor", "Mod+D"),
+        new("deleteLine", "settings.shortcutDeleteLine", "editor", "Shift+Mod+K"),
+        new("moveLineUp", "settings.shortcutMoveLineUp", "editor", "Alt+ArrowUp"),
+        new("moveLineDown", "settings.shortcutMoveLineDown", "editor", "Alt+ArrowDown"),
+        new("copyLineUp", "settings.shortcutCopyLineUp", "editor", "Shift+Alt+ArrowUp"),
+        new("copyLineDown", "settings.shortcutCopyLineDown", "editor", "Shift+Alt+ArrowDown"),
+        new("undo", "settings.shortcutUndo", "editor", "Mod+Z"),
+        new("redo", "settings.shortcutRedo", "editor", "Shift+Mod+Z"),
+        new("selectAll", "settings.shortcutSelectAll", "editor", "Mod+A"),
+        new("selectCurrentStatement", "settings.shortcutSelectCurrentStatement", "editor", "Mod+Shift+E"),
+        new("previousStatement", "settings.shortcutPreviousStatement", "editor", "Ctrl+Shift+ArrowUp"),
+        new("nextStatement", "settings.shortcutNextStatement", "editor", "Ctrl+Shift+ArrowDown"),
+        new("statementStart", "settings.shortcutStatementStart", "editor", "Alt+Home"),
+        new("toggleBookmark", "settings.shortcutToggleBookmark", "editor", "Mod+F2"),
+        new("nextBookmark", "settings.shortcutNextBookmark", "editor", "F2"),
+        new("previousBookmark", "settings.shortcutPreviousBookmark", "editor", "Shift+F2"),
+        new("extendSelection", "settings.shortcutExtendSelection", "editor", "Alt+W"),
+        new("addNextSelectionOccurrence", "settings.shortcutAddNextSelectionOccurrence", "editor", "Alt+J"),
+        new("selectAllSelectionOccurrences", "settings.shortcutSelectAllSelectionOccurrences", "editor", "Ctrl+Alt+Shift+J"),
+        new("selectLineEnds", "settings.shortcutSelectLineEnds", "editor", "Alt+Shift+I"),
+        new("uppercaseSelection", "settings.shortcutUppercaseSelection", "editor", "Shift+Alt+U"),
+        new("lowercaseSelection", "settings.shortcutLowercaseSelection", "editor", "Shift+Alt+L"),
+        new("toggleCaseSelection", "settings.shortcutToggleCaseSelection", "editor", "Mod+Shift+U"),
+        new("convertNamingStyle", "settings.shortcutConvertNamingStyle", "editor", "Shift+Alt+C"),
+        new("convertSelectionToDelimited", "settings.shortcutConvertSelectionToDelimited", "editor", "Mod+Alt+,"),
+        new("exPasteSqlInCondition", "settings.shortcutExPasteSqlInCondition", "editor", ""),
+        new("toggleFold", "settings.shortcutToggleFold", "editor", "Mod+."),
+        new("foldAll", "settings.shortcutFoldAll", "editor", "Shift+Alt+["),
+        new("unfoldAll", "settings.shortcutUnfoldAll", "editor", "Shift+Alt+]"),
+        new("editCell", "settings.shortcutEditCell", "grid", "F2"),
+        new("editTableStructure", "settings.shortcutEditTableStructure", "grid", "Mod+Shift+D"),
+        new("copyCurrentRow", "settings.shortcutCopyCurrentRow", "grid", "Mod+D"),
+        new("deleteCurrentRow", "settings.shortcutDeleteCurrentRow", "grid", "Delete"),
+        new("focusWhere", "settings.shortcutFocusWhere", "grid", ""),
+        new("goToColumn", "settings.shortcutGoToColumn", "grid", ""),
+        new("selectNextGridColumn", "settings.shortcutSelectNextGridColumn", "grid", ""),
+        new("selectPreviousGridColumn", "settings.shortcutSelectPreviousGridColumn", "grid", ""),
+        new("goToFirstPage", "settings.shortcutGoToFirstPage", "grid", ""),
+        new("goToPreviousPage", "settings.shortcutGoToPreviousPage", "grid", ""),
+        new("goToNextPage", "settings.shortcutGoToNextPage", "grid", ""),
+        new("goToLastPage", "settings.shortcutGoToLastPage", "grid", ""),
+        new("newQuery", "settings.shortcutNewQuery", "global", "Mod+T"),
+        new("openSettings", "settings.shortcutOpenSettings", "global", "Mod+,"),
+        new("closeTab", "settings.shortcutCloseTab", "global", "Mod+W"),
+        new("reopenClosedTab", "settings.shortcutReopenClosedTab", "global", "Shift+Mod+T"),
+        new("openRecentTables", "tabs.recentTablesTitle", "global", ""),
+        new("closeOtherTabs", "contextMenu.closeOtherTabs", "global", "Shift+Alt+W"),
+        new("closeAllTabs", "contextMenu.closeAllTabs", "global", ""),
+        new("saveAllTabs", "contextMenu.saveAllTabs", "global", ""),
+        new("closeWindow", "settings.shortcutCloseWindow", "global", "Shift+Mod+W"),
+        new("focusSearch", "settings.shortcutFocusSearch", "global", "Mod+F"),
+        new("quickOpen", "settings.shortcutQuickOpen", "global", "Mod+P", SupportsModifierDoubleTap: true),
+        new("globalSearch", "settings.shortcutGlobalSearch", "global", "Mod+Alt+F", SupportsModifierDoubleTap: true),
+        new("openConnectionPicker", "settings.shortcutOpenConnectionPicker", "global", "Mod+Alt+C"),
+        new("openDatabasePicker", "settings.shortcutOpenDatabasePicker", "global", "Mod+Alt+D"),
+        new("openSchemaPicker", "settings.shortcutOpenSchemaPicker", "global", "Mod+Alt+S"),
+        new("toggleAiPanel", "settings.shortcutToggleAiPanel", "global", "Ctrl+Alt+I"),
+        new("navigateTabHistoryBack", "settings.shortcutNavigateTabHistoryBack", "global", "Mod+Alt+ArrowLeft"),
+        new("navigateTabHistoryForward", "settings.shortcutNavigateTabHistoryForward", "global", "Mod+Alt+ArrowRight"),
+        new("tabSwitcher", "settings.shortcutTabSwitcher", "global", "Ctrl+Tab"),
+        new("switchToPreviousTab", "settings.shortcutSwitchToPreviousTab", "global", "Shift+Mod+["),
+        new("switchToNextTab", "settings.shortcutSwitchToNextTab", "global", "Shift+Mod+]"),
+        new("switchToTab1", "settings.shortcutSwitchToTab1", "global", "Mod+1"),
+        new("switchToTab2", "settings.shortcutSwitchToTab2", "global", "Mod+2"),
+        new("switchToTab3", "settings.shortcutSwitchToTab3", "global", "Mod+3"),
+        new("switchToTab4", "settings.shortcutSwitchToTab4", "global", "Mod+4"),
+        new("switchToTab5", "settings.shortcutSwitchToTab5", "global", "Mod+5"),
+        new("switchToTab6", "settings.shortcutSwitchToTab6", "global", "Mod+6"),
+        new("switchToTab7", "settings.shortcutSwitchToTab7", "global", "Mod+7"),
+        new("switchToTab8", "settings.shortcutSwitchToTab8", "global", "Mod+8"),
+        new("switchToTab9", "settings.shortcutSwitchToTab9", "global", "Mod+9"),
+        new("zoomInUi", "settings.shortcutZoomInUi", "global", "Mod+="),
+        new("zoomOutUi", "settings.shortcutZoomOutUi", "global", "Mod+-"),
+        new("resetUiZoom", "settings.shortcutResetUiZoom", "global", "Mod+0"),
+        new("find", "settings.shortcutFind", "editor", "Mod+F"),
+        new("gotoLine", "settings.shortcutGotoLine", "editor", "Mod+G"),
+        new("goToLastEditLocation", "settings.shortcutGoToLastEditLocation", "editor", "Shift+Mod+Backspace"),
+        new("replace", "settings.shortcutReplace", "editor", "Mod+R"),
+        new("refreshData", "settings.shortcutRefreshData", "global", "F5"),
+        new("commitTransaction", "settings.shortcutCommitTransaction", "global", ""),
+        new("copyResultColumn1", "settings.shortcutCopyResultColumn1", "global", ""),
+        new("copyResultColumn2", "settings.shortcutCopyResultColumn2", "global", ""),
+        new("copyResultColumn3", "settings.shortcutCopyResultColumn3", "global", ""),
+        new("copyResultColumn4", "settings.shortcutCopyResultColumn4", "global", ""),
+        new("copyResultColumn5", "settings.shortcutCopyResultColumn5", "global", ""),
+        new("toggleResultsPane", "settings.shortcutToggleResultsPane", "global", ""),
+        new("focusResultGrid", "settings.shortcutFocusResultGrid", "global", ""),
+        new("focusSqlEditor", "settings.shortcutFocusSqlEditor", "global", ""),
+        new("copyActiveResult", "settings.shortcutCopyActiveResult", "global", ""),
+        new("toggleTranspose", "settings.shortcutToggleTranspose", "grid", "Tab"),
+        new("cancelSearch", "settings.shortcutCancelSearch", "search", "Escape"),
+        new("toggleSidebar", "settings.shortcutToggleSidebar", "global", "Mod+B"),
+        new("toggleZenMode", "settings.shortcutToggleZenMode", "global", "Shift+Mod+F12"),
+        new("disconnectAllActiveConnections", "sidebar.disconnectAllActiveConnections", "global", ""),
+        new("copySidebarSelection", "settings.shortcutCopySidebarSelection", "sidebar", "Mod+C"),
+        new("pasteSidebarSelection", "settings.shortcutPasteSidebarSelection", "sidebar", "Mod+V"),
+        new("editSidebarConnection", "settings.shortcutEditSidebarConnection", "sidebar", "Mod+E"),
+        new("disconnectSidebarConnection", "settings.shortcutDisconnectSidebarConnection", "sidebar", "Shift+Mod+E"),
+        new("openDataInNewTab", "settings.shortcutOpenDataInNewTab", "sidebar", "Alt", InputKind: "modifier-only"),
+        new("viewTableDdl", "settings.shortcutViewTableDdl", "sidebar", "Shift+Mod+D"),
+        new("editSidebarTableStructure", "settings.shortcutEditSidebarTableStructure", "sidebar", "F4"),
+        new("createSidebarTable", "contextMenu.createTable", "sidebar", "Mod+Alt+N"),
+        new("createSidebarDatabase", "contextMenu.createDatabase", "sidebar", "Shift+F4"),
+        new("sendSelectionToAi", "settings.shortcutSendSelectionToAi", "editor", "Mod+Shift+A"),
+        new("sqlIntentionActions", "settings.shortcutSqlIntentionActions", "editor", "Shift+Mod+Enter"),
+    ];
+
+    public static string ModifierOnlyInputKind => "modifier-only";
+
+    public static ShortcutDefinition? Find(string id) => Definitions.FirstOrDefault(d => d.Id == id);
+
+    /// <summary>某作用域的快捷键（保持定义顺序）。</summary>
+    public static IReadOnlyList<ShortcutDefinition> ForScope(string scope) => Definitions.Where(d => d.Scope == scope).ToList();
+
+    /// <summary>默认快捷键映射（全部 128 项）。</summary>
+    public static Dictionary<string, string> Defaults()
+    {
+        var map = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (ShortcutDefinition d in Definitions) map[d.Id] = d.DefaultShortcut;
+        return map;
+    }
+}
+
+/// <summary>单条快捷键定义。</summary>
+public sealed record ShortcutDefinition(
+    string Id,
+    string LabelKey,
+    string Scope,
+    string DefaultShortcut,
+    string? InputKind = null,
+    bool SupportsModifierDoubleTap = false);

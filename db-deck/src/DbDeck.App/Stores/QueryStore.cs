@@ -2,6 +2,7 @@ using AwAUI.UI;
 using DbDeck.App.Services;
 using DbDeck.Core.Drivers;
 using DbDeck.Core.Models;
+using DbDeck.Core.Services;
 
 namespace DbDeck.App.Stores;
 
@@ -19,6 +20,15 @@ public sealed partial class QueryStore : ReactiveStore
     [State(false)] public partial bool IsExecuting { get; set; }
 
     [State("")] public partial string ConnectionLabel { get; set; }
+
+    /// <summary>当前执行 id（对应 dbx data tab 的 <c>executionId</c>）：每次执行生成，用于取消。</summary>
+    [State("")] public partial string ExecutionId { get; set; }
+
+    /// <summary>是否正在取消（对应 dbx <c>isCancelling</c>）。</summary>
+    [State(false)] public partial bool IsCancelling { get; set; }
+
+    /// <summary>取消请求计数（对应 dbx <c>cancelRequestCount</c>）。</summary>
+    [State(0)] public partial int CancelRequestCount { get; set; }
 
     /// <summary>结果集版本号：执行完成/切换标签时递增，通知结果网格重绘。</summary>
     [State(0)] public partial int ResultVersion { get; set; }
@@ -42,6 +52,15 @@ public sealed partial class QueryStore : ReactiveStore
 
     [State(100)] public partial int DataPageSize { get; set; }
 
+    /// <summary>数据页总行数（未知为 -1）。</summary>
+    [State(-1L)] public partial long DataTotalRows { get; set; }
+
+    /// <summary>数据页是否还有下一页。</summary>
+    [State(false)] public partial bool DataHasMore { get; set; }
+
+    /// <summary>数据页加载中。</summary>
+    [State(false)] public partial bool DataLoading { get; set; }
+
     [State(0)] public partial int HistoryVersion { get; set; }
 
     [State(false)] public partial bool ShowHistory { get; set; }
@@ -58,6 +77,12 @@ public sealed partial class QueryStore : ReactiveStore
     public IReadOnlyList<QueryHistoryItem> History => _history;
 
     public IReadOnlyList<SavedSqlItem> SavedSql => _savedSql;
+
+    /// <summary>取消按钮可用性（对应 dbx <c>canCancelQueryExecution</c>：isExecuting &amp;&amp; !!executionId &amp;&amp; !isCancelling）。</summary>
+    public bool CanCancelExecution => IsExecuting && !string.IsNullOrEmpty(ExecutionId) && !IsCancelling;
+
+    /// <summary>数据页总页数（总数未知时为 null，对应 dbx <c>grid.totalPages</c>）。</summary>
+    public long? DataTotalPages => ResultPagination.TotalPages(DataTotalRows, DataPageSize);
 
     public void LoadHistory()
     {
@@ -132,7 +157,10 @@ public sealed partial class QueryStore : ReactiveStore
         LoadHistory();
     }
 
-    /// <summary>执行编辑器 SQL（多条语句逐条执行，结果取最后一条查询；错误显示在结果区）。</summary>
+    /// <summary>
+    /// 执行编辑器 SQL（多条语句逐条执行，结果取最后一条查询；错误显示在结果区）。
+    /// 每次执行生成新的 executionId 登记到 Core 运行中查询注册表，以便通过工具栏“停止”取消。
+    /// </summary>
     public async Task ExecuteAsync()
     {
         if (IsExecuting) return;
@@ -140,23 +168,27 @@ public sealed partial class QueryStore : ReactiveStore
         string sql = SqlText;
         if (string.IsNullOrWhiteSpace(sql)) return;
 
-        IsExecuting = true;
+        string connectionId = ConnectionId;
+        string database = DatabaseName;
+        string executionId = Guid.NewGuid().ToString("N");
+        ExecutionId = executionId;
+        IsCancelling = false;
         ResultError = string.Empty;
         ResultSummary = string.Empty;
-        ResultStatus = "执行中…";
+        ResultStatus = "加载中…";
+        IsExecuting = true;
         ResultVersion++;
         try
         {
             var options = new QueryExecutionOptions { MaxRows = 1000 };
-            IDatabaseSession session = AppServices.Core.Queries.GetSession(ConnectionId);
             List<SqlStatementResult> results;
             if (SqlScriptSplitter.Split(sql).Count > 1)
             {
-                results = await AppServices.Core.Queries.ExecuteMultiAsync(ConnectionId, sql, options, DatabaseName).ConfigureAwait(false);
+                results = await AppServices.Core.Queries.ExecuteMultiAsync(connectionId, sql, options, database, CancellationToken.None, executionId).ConfigureAwait(false);
             }
             else
             {
-                QueryResult single = await AppServices.Core.Queries.ExecuteAsync(ConnectionId, sql, options, DatabaseName).ConfigureAwait(false);
+                QueryResult single = await AppServices.Core.Queries.ExecuteAsync(connectionId, sql, options, database, CancellationToken.None, executionId).ConfigureAwait(false);
                 results = [new SqlStatementResult { Statement = sql, Result = single, Success = true }];
             }
             SqlStatementResult? failed = results.FirstOrDefault(r => !r.Success);
@@ -174,10 +206,24 @@ public sealed partial class QueryStore : ReactiveStore
                 LoadHistory();
             });
         }
+        catch (OperationCanceledException)
+        {
+            QueryStoreRunOnUi(() =>
+            {
+                if (!string.Equals(ExecutionId, executionId, StringComparison.Ordinal)) return;
+                _result = null;
+                ResultStatus = "已取消";
+                ResultError = string.Empty;
+                ResultSummary = "查询已取消";
+                ResultVersion++;
+                LoadHistory();
+            });
+        }
         catch (Exception ex)
         {
             QueryStoreRunOnUi(() =>
             {
+                if (!string.Equals(ExecutionId, executionId, StringComparison.Ordinal)) return;
                 _result = null;
                 ResultStatus = "失败";
                 ResultError = ex.Message;
@@ -188,8 +234,90 @@ public sealed partial class QueryStore : ReactiveStore
         }
         finally
         {
-            QueryStoreRunOnUi(() => { IsExecuting = false; ResultVersion++; });
+            QueryStoreRunOnUi(() =>
+            {
+                // 仅当仍是本次执行时复位；另一次新执行已开始时不要清掉它的状态。
+                if (string.Equals(ExecutionId, executionId, StringComparison.Ordinal))
+                {
+                    IsExecuting = false;
+                    IsCancelling = false;
+                    ExecutionId = string.Empty;
+                }
+                ResultVersion++;
+            });
         }
+    }
+
+    /// <summary>
+    /// 请求取消当前执行（对应 dbx <c>cancelTabExecution</c>）：设置 isCancelling、递增 cancelRequestCount，
+    /// 以 10s 超时调用 Core 取消。超时或取消失败时清除执行状态并给出错误提示。
+    /// </summary>
+    public async Task CancelAsync()
+    {
+        if (!CanCancelExecution) return;
+        string executionId = ExecutionId;
+        IsCancelling = true;
+        CancelRequestCount++;
+        ResultStatus = "正在停止…";
+        ResultVersion++;
+        QueryCancelRegistry registry = AppServices.Core.RunningQueries;
+        bool requested;
+        bool terminal = false;
+        try
+        {
+            Task<CancellationWaitResult> wait = registry.CancelAndWaitAsync(executionId, QueryCancelRegistry.DefaultCancelWaitTimeout);
+            Task finished = await Task.WhenAny(wait, Task.Delay(QueryCancelRegistry.DefaultCancelWaitTimeout)).ConfigureAwait(false);
+            if (finished != wait)
+            {
+                QueryStoreRunOnUi(() =>
+                {
+                    if (string.Equals(ExecutionId, executionId, StringComparison.Ordinal))
+                    {
+                        IsExecuting = false;
+                        IsCancelling = false;
+                        ExecutionId = string.Empty;
+                        ResultStatus = "失败";
+                        ResultError = "取消请求超时（10 秒）。";
+                        ResultSummary = string.Empty;
+                        ResultVersion++;
+                    }
+                });
+                return;
+            }
+            CancellationWaitResult r = await wait.ConfigureAwait(false);
+            requested = r.Requested;
+            terminal = r.Terminal;
+        }
+        catch (Exception ex)
+        {
+            requested = false;
+            QueryStoreRunOnUi(() =>
+            {
+                if (string.Equals(ExecutionId, executionId, StringComparison.Ordinal))
+                {
+                    IsExecuting = false;
+                    IsCancelling = false;
+                    ExecutionId = string.Empty;
+                    ResultStatus = "失败";
+                    ResultError = ex.Message;
+                    ResultSummary = string.Empty;
+                    ResultVersion++;
+                }
+            });
+            return;
+        }
+        if (!terminal)
+        {
+            // 已发出取消但执行尚未到达终态：保持“正在停止…”，由执行任务完成/取消时复位状态。
+            _ = requested;
+            return;
+        }
+        QueryStoreRunOnUi(() =>
+        {
+            if (!string.Equals(ExecutionId, executionId, StringComparison.Ordinal)) return;
+            IsCancelling = false;
+            ResultVersion++;
+        });
     }
 
     private static string BuildSummary(List<SqlStatementResult> results, SqlStatementResult? failed)
@@ -208,29 +336,35 @@ public sealed partial class QueryStore : ReactiveStore
         return $"影响 {affected} 行 · {totalMs:0.##} ms{stmts2}";
     }
 
-    /// <summary>加载表数据（分页）。</summary>
+    /// <summary>加载表数据（分页，对应 dbx <c>refreshDataTabInternal</c> 的 pagination:{limit,offset}）。</summary>
     public async Task LoadTableDataAsync(string connectionId, string table, int offset = 0)
     {
         if (IsExecuting) return;
         IsExecuting = true;
+        DataLoading = true;
         DataTable = table;
-        DataOffset = offset;
+        DataOffset = Math.Max(0, offset);
         DataError = string.Empty;
+        DataHasMore = false;
+        DataTotalRows = -1;
         DataSummary = "加载中…";
         DataVersion++;
         try
         {
-            int limit = DataPageSize > 0 ? DataPageSize : 100;
+            int limit = ResultPagination.NormalizePageSize(DataPageSize > 0 ? DataPageSize : ResultPagination.DefaultPageSize);
             ConnectionConfig? cfg = AppServices.Core.Connections.GetConfig(connectionId);
             string? db = cfg?.Database;
-            QueryResult data = await AppServices.Core.Queries.GetTableDataAsync(connectionId, db, null, table, limit, offset, null, null).ConfigureAwait(false);
-            long total = -1;
-            try { total = await AppServices.Core.Queries.CountTableRowsAsync(connectionId, db, null, table).ConfigureAwait(false); } catch { }
+            TableDataPage page = await AppServices.Core.Queries.GetTableDataPageAsync(connectionId, db, null, table, limit, DataOffset, null, null).ConfigureAwait(false);
             QueryStoreRunOnUi(() =>
             {
-                _dataResult = data;
-                string totalText = total >= 0 ? $"共 {total} 行 · " : "";
-                DataSummary = $"{totalText}显示第 {offset + 1}–{offset + data.Rows.Count} 行 · {data.ExecutionTimeMs:0.##} ms";
+                _dataResult = page.Result;
+                DataTotalRows = page.TotalRows;
+                DataHasMore = page.HasMore;
+                DataOffset = page.Offset;
+                int rows = page.Result.Rows.Count;
+                string totalText = page.TotalRows >= 0 ? $"共 {page.TotalRows} 行 · " : "";
+                string rangeText = rows > 0 ? $"显示第 {page.Offset + 1}–{page.Offset + rows} 行" : "无数据";
+                DataSummary = $"{totalText}{rangeText} · {page.Result.ExecutionTimeMs:0.##} ms";
                 DataVersion++;
             });
         }
@@ -246,8 +380,17 @@ public sealed partial class QueryStore : ReactiveStore
         }
         finally
         {
-            QueryStoreRunOnUi(() => { IsExecuting = false; DataVersion++; });
+            QueryStoreRunOnUi(() => { IsExecuting = false; DataLoading = false; DataVersion++; });
         }
+    }
+
+    /// <summary>切换每页行数（对应 dbx <c>setPageSize</c>）：保存到设置默认值，回到第一页重新加载。</summary>
+    public void ApplyPageSize(string? text, string connectionId, string table)
+    {
+        int size = ResultPagination.NormalizePageSize(text, DataPageSize > 0 ? DataPageSize : ResultPagination.DefaultPageSize);
+        DataPageSize = size;
+        if (!string.IsNullOrEmpty(connectionId) && !string.IsNullOrEmpty(table))
+            _ = LoadTableDataAsync(connectionId, table, 0);
     }
 
     internal static void QueryStoreRunOnUi(Action action) => ConnectionStore.RunOnUi(action);
@@ -284,6 +427,32 @@ public sealed partial class SettingsStore : ReactiveStore
 
     [State(30)] public partial int HistoryRetentionDays { get; set; }
 
+    [State("pearl")] public partial string ThemePalette { get; set; }
+
+    [State("large")] public partial string CornerStyle { get; set; }
+
+    [State("")] public partial string UiFontFamily { get; set; }
+
+    [State("")] public partial string TableFontFamily { get; set; }
+
+    [State(1.0)] public partial double UiScale { get; set; }
+
+    [State(false)] public partial bool FontSmoothing { get; set; }
+
+    [State("current")] public partial string ExecuteMode { get; set; }
+
+    [State(1.6)] public partial double SqlLineHeight { get; set; }
+
+    [State("app")] public partial string EditorTheme { get; set; }
+
+    [State(true)] public partial bool ConfirmDangerousSqlExecution { get; set; }
+
+    [State(true)] public partial bool ConfirmUnsavedSqlClose { get; set; }
+
+    [State(null)] public partial AppCustomUiColors? CustomUiColors { get; set; }
+
+    [State(null)] public partial AppCustomUiColors? CustomUiColorsDark { get; set; }
+
     public void LoadFromCore()
     {
         AppSettings s = AppServices.Core.Settings.Current;
@@ -301,6 +470,19 @@ public sealed partial class SettingsStore : ReactiveStore
         DefaultPageSize = s.DefaultPageSize;
         DefaultDriver = s.DefaultDriver;
         HistoryRetentionDays = s.HistoryRetentionDays;
+        ThemePalette = s.ThemePalette;
+        CornerStyle = s.CornerStyle;
+        UiFontFamily = s.UiFontFamily;
+        TableFontFamily = s.TableFontFamily;
+        UiScale = s.UiScale;
+        FontSmoothing = s.FontSmoothing;
+        ExecuteMode = s.ExecuteMode;
+        SqlLineHeight = s.SqlLineHeight;
+        EditorTheme = s.EditorTheme;
+        ConfirmDangerousSqlExecution = s.ConfirmDangerousSqlExecution;
+        ConfirmUnsavedSqlClose = s.ConfirmUnsavedSqlClose;
+        CustomUiColors = s.CustomUiColors;
+        CustomUiColorsDark = s.CustomUiColorsDark;
     }
 
     public AppSettings ToModel(AppSettings? baseModel = null)
@@ -322,6 +504,19 @@ public sealed partial class SettingsStore : ReactiveStore
             DefaultPageSize = DefaultPageSize,
             DefaultDriver = DefaultDriver,
             HistoryRetentionDays = HistoryRetentionDays,
+            ThemePalette = ThemePalette,
+            CornerStyle = CornerStyle,
+            UiFontFamily = UiFontFamily,
+            TableFontFamily = TableFontFamily,
+            UiScale = UiScale,
+            FontSmoothing = FontSmoothing,
+            ExecuteMode = ExecuteMode,
+            SqlLineHeight = SqlLineHeight,
+            EditorTheme = EditorTheme,
+            ConfirmDangerousSqlExecution = ConfirmDangerousSqlExecution,
+            ConfirmUnsavedSqlClose = ConfirmUnsavedSqlClose,
+            CustomUiColors = CustomUiColors,
+            CustomUiColorsDark = CustomUiColorsDark,
         };
     }
 

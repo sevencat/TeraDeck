@@ -35,6 +35,58 @@ public static class AppServices
     /// <summary>测试/无头场景替换 Core 的工厂；为 null 时使用 <see cref="CoreHost.CreateDefault"/>。</summary>
     public static Func<CoreHost>? CoreFactory { get; set; }
 
+    private static IReadOnlyList<string>? s_systemFontNames;
+    private static Task<IReadOnlyList<string>>? s_pendingSystemFontNames;
+    private static Func<IReadOnlyList<string>>? s_systemFontLoader;
+    private static readonly object s_fontGate = new();
+
+    /// <summary>测试/可替换的系统字体来源；为 null 时使用 <see cref="SystemFontCatalog.ListFamilies"/>。</summary>
+    public static Func<IReadOnlyList<string>>? SystemFontLoader
+    {
+        get => s_systemFontLoader;
+        set
+        {
+            s_systemFontLoader = value;
+            ResetSystemFontCache();
+        }
+    }
+
+    /// <summary>
+    /// dbx <c>loadSystemFontNames</c>：进程内缓存 + 共享挂起任务（<c>cachedSystemFontNames</c> / <c>pendingSystemFontNames</c>）。
+    /// 失败时缓存为空列表。
+    /// </summary>
+    public static Task<IReadOnlyList<string>> LoadSystemFontNamesAsync()
+    {
+        lock (s_fontGate)
+        {
+            if (s_systemFontNames is { } cached) return Task.FromResult(cached);
+            Func<IReadOnlyList<string>> loader = s_systemFontLoader ?? SystemFontCatalog.ListFamilies;
+            s_pendingSystemFontNames ??= Task.Run<IReadOnlyList<string>>(() =>
+            {
+                IReadOnlyList<string> names;
+                try { names = loader(); }
+                catch { names = Array.Empty<string>(); }
+                lock (s_fontGate)
+                {
+                    s_systemFontNames = names;
+                    s_pendingSystemFontNames = null;
+                }
+                return names;
+            });
+            return s_pendingSystemFontNames;
+        }
+    }
+
+    /// <summary>测试用：清空系统字体缓存。</summary>
+    public static void ResetSystemFontCache()
+    {
+        lock (s_fontGate)
+        {
+            s_systemFontNames = null;
+            s_pendingSystemFontNames = null;
+        }
+    }
+
     public static void Initialize()
     {
         lock (s_gate)
@@ -54,7 +106,7 @@ public static class AppServices
             AppSettings settings = core.Settings.Current;
             ShellStore shell = Shell;
             shell.Version = typeof(AppServices).Assembly.GetName().Version?.ToString(3) ?? shell.Version;
-            shell.IsDark = string.Equals(settings.Theme, "dark", StringComparison.OrdinalIgnoreCase);
+            shell.IsDark = AppTheme.ResolveAppThemeAppearance(AppTheme.NormalizeAppThemeMode(settings.Theme), shell.SystemPrefersDark) == "dark";
             shell.SidebarVisible = settings.SidebarVisible;
 
             Connections.LoadFromCore();

@@ -1,0 +1,1952 @@
+/* DbDeck 组件与布局规则（依赖 app.css 基础令牌 + palettes.css 配色令牌）。 */
+
+/* ---------- 圆角样式：对应 globals.css 的 :root[data-corner-style="..."] ---------- */
+/* AwAUI 按声明顺序解析同权属性选择器（不做 (0,2,0)>(0,1,0) 权重比较），圆角选择器置于基础之后即可覆盖。 */
+.td-app[data-corner-style="large"] {
+    --dbx-radius-default: 6px;
+    --dbx-radius-sm: 6px;
+    --dbx-radius-md: 6px;
+    --dbx-radius-lg: 10px;
+    --dbx-radius-xl: 14px;
+    --dbx-radius-fixed-4: 6px;
+    --dbx-radius-fixed-5: 7px;
+    --dbx-radius-fixed-6: 10px;
+}
+
+.td-app[data-corner-style="none"] {
+    --dbx-radius-default: 0px;
+    --dbx-radius-sm: 0px;
+    --dbx-radius-md: 0px;
+    --dbx-radius-lg: 0px;
+    --dbx-radius-xl: 0px;
+    --dbx-radius-fixed-4: 0px;
+    --dbx-radius-fixed-5: 0px;
+    --dbx-radius-fixed-6: 0px;
+}
+
+/* ---------- 旧 --td-* 令牌 → dbx 令牌映射（保持既有组件类可用） ---------- */
+.td-app {
+    --td-primary: var(--primary);
+    --td-primary-dark: var(--primary);
+    --td-secondary: var(--secondary);
+    --td-accent: var(--accent);
+    --td-positive: var(--success);
+    --td-negative: var(--destructive);
+    --td-info: var(--info);
+    --td-warning: var(--warning);
+    --td-page-bg: var(--background);
+    --td-surface: var(--card);
+    --td-surface-2: var(--secondary);
+    --td-text: var(--foreground);
+    --td-text-secondary: var(--muted-foreground);
+    --td-text-disabled: var(--muted-foreground);
+    --td-border: var(--border);
+    --td-divider: var(--border);
+    --td-radius: var(--dbx-radius-md);
+    --td-radius-sm: var(--dbx-radius-sm);
+    --td-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.06);
+    --td-shadow-2: 0 4px 12px rgba(0, 0, 0, 0.1);
+    --td-font: var(--font-sans);
+    --td-font-mono: var(--font-mono);
+}
+
+/* ---------- 布局 ---------- */
+.q-layout--full {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    background-color: var(--background);
+    color: var(--foreground);
+    font-size: var(--td-font-size);
+}
+
+.td-body {
+    display: flex;
+    flex-direction: row;
+    flex-grow: 1;
+    min-height: 0;
+}
+
+/* ---------- 工具栏 ---------- */
+.q-toolbar {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 12px;
+    min-height: 50px;
+}
+
+.q-toolbar--primary {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+}
+
+.q-toolbar__title {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+}
+
+.q-toolbar__brand {
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.q-toolbar__version {
+    font-size: 12px;
+}
+
+.q-toolbar__actions {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 6px;
+}
+
+.td-logo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: var(--dbx-radius-md);
+    background-color: rgba(255, 255, 255, 0.18);
+    color: rgb(255, 255, 255);
+    font-weight: 700;
+    font-size: 13px;
+}
+
+/* ---------- 按钮 ---------- */
+.q-btn {
+    padding: 6px 14px;
+    border-radius: var(--dbx-radius-md);
+    border-width: 0;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    background-color: transparent;
+    color: inherit;
+}
+
+.q-btn--flat {
+    background-color: transparent;
+    color: inherit;
+}
+
+/* 工具栏按钮：覆盖 Fluent .aw-button 的默认最小高度/内边距/边框。 */
+.td-toolbar-btn {
+    min-height: 30px;
+    padding: 4px 10px;
+    border-width: 0;
+    border-radius: var(--dbx-radius-md);
+    flex-shrink: 0;
+    white-space: nowrap;
+    background-color: transparent;
+    color: var(--primary-foreground);
+}
+
+.td-toolbar-btn:hover {
+    background-color: var(--muted);
+}
+
+.q-btn--primary {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+}
+
+.q-btn--secondary {
+    background-color: var(--secondary);
+    color: var(--secondary-foreground);
+    border-width: 1px;
+    border-color: var(--border);
+}
+
+.q-btn--flat:hover {
+    background-color: var(--muted);
+}
+
+.q-btn--danger {
+    background-color: var(--destructive);
+    color: rgb(255, 255, 255);
+}
+
+.td-chip-btn {
+    min-height: 28px;
+    padding: 2px 12px;
+    font-size: 12px;
+    box-shadow: none;
+}
+
+/* ---------- 侧边栏 ---------- */
+.td-drawer-host {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-height: 0;
+}
+
+.q-drawer {
+    width: 240px;
+    padding: 8px 0;
+    background-color: var(--sidebar);
+    color: var(--sidebar-foreground);
+    border-right: 1px solid var(--sidebar-border);
+}
+
+.q-item {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border-radius: var(--dbx-radius-md);
+    margin: 0 6px;
+    cursor: pointer;
+}
+
+.q-item:hover {
+    background-color: var(--sidebar-accent);
+}
+
+.q-item--section {
+    cursor: default;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    font-weight: 600;
+    padding-top: 10px;
+}
+
+.q-item--section:hover {
+    background-color: transparent;
+}
+
+.q-item--active {
+    color: var(--sidebar-accent-foreground);
+    background-color: var(--sidebar-accent);
+}
+
+.q-item--muted {
+    color: var(--muted-foreground);
+}
+
+.q-item__label {
+    font-size: 13px;
+    flex: 1;
+}
+
+.q-item__node {
+    font-size: 13px;
+    color: var(--foreground);
+    cursor: pointer;
+}
+
+.q-item__dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 4px;
+    background-color: var(--muted-foreground);
+    flex-shrink: 0;
+}
+
+.q-item__dot--on {
+    background-color: var(--success);
+}
+
+.td-tree-node {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    margin: 0 6px;
+    border-radius: var(--dbx-radius-sm);
+    cursor: pointer;
+}
+
+.td-tree-node:hover {
+    background-color: var(--sidebar-accent);
+}
+
+.td-tree-node--active {
+    background-color: var(--sidebar-accent);
+    color: var(--sidebar-accent-foreground);
+}
+
+.td-tree-node__caret {
+    width: 14px;
+    font-size: 10px;
+    color: var(--muted-foreground);
+    flex-shrink: 0;
+}
+
+.td-tree-node__label {
+    font-size: 13px;
+    flex-wrap: nowrap;
+}
+
+.td-tree-empty {
+    padding: 8px 14px;
+    font-size: 12px;
+    color: var(--muted-foreground);
+}
+
+.td-tree-actions {
+    display: flex;
+    flex-direction: row;
+    gap: 6px;
+    padding: 8px 12px;
+}
+
+.td-tree-action-btn {
+    min-height: 26px;
+    padding: 2px 8px;
+    font-size: 12px;
+    border-width: 1px;
+    border-color: var(--border);
+    border-radius: var(--dbx-radius-sm);
+    background-color: var(--background);
+    color: var(--foreground);
+}
+
+/* ---------- 内容区 ---------- */
+.td-content {
+    flex-grow: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background-color: var(--background);
+    color: var(--foreground);
+}
+
+.td-content--center {
+    align-items: center;
+    justify-content: center;
+    padding: 32px;
+    overflow: auto;
+}
+
+.q-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 24px;
+    border-radius: var(--dbx-radius-lg);
+    background-color: var(--card);
+    color: var(--card-foreground);
+    border: 1px solid var(--border);
+    box-shadow: var(--td-shadow-1);
+}
+
+.td-welcome {
+    width: 560px;
+    max-width: 100%;
+}
+
+.q-card__title {
+    font-size: 22px;
+    font-weight: 600;
+}
+
+.q-card__subtitle {
+    color: var(--muted-foreground);
+    font-size: 14px;
+}
+
+.q-card__body {
+    font-size: 14px;
+}
+
+.q-separator {
+    height: 1px;
+    background-color: var(--border);
+}
+
+.td-chips {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.q-chip {
+    padding: 2px 10px;
+    border-radius: var(--dbx-radius-md);
+    font-size: 12px;
+    background-color: var(--muted);
+    color: var(--muted-foreground);
+}
+
+.q-chip--positive { background-color: var(--success); color: var(--success-foreground); }
+.q-chip--info { background-color: var(--info); color: var(--info-foreground); }
+.q-chip--warning { background-color: var(--warning); color: var(--warning-foreground); }
+
+.td-welcome__actions {
+    display: flex;
+    flex-direction: row;
+    gap: 10px;
+    padding-top: 6px;
+}
+
+/* ---------- 状态栏 ---------- */
+.q-footer {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    padding: 0 12px;
+    min-height: 26px;
+    font-size: 12px;
+    background-color: var(--dbx-chrome);
+    border-top: 1px solid var(--border);
+    color: var(--muted-foreground);
+}
+
+.td-statusbar__text {
+    font-size: 12px;
+    color: var(--muted-foreground);
+}
+
+/* ---------- 标签页 ---------- */
+.q-tabs {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    min-height: 34px;
+    background-color: var(--dbx-chrome);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+}
+
+.q-tab {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    padding: 0 14px;
+    font-size: 13px;
+    color: var(--muted-foreground);
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+}
+
+.q-tab--active {
+    color: var(--foreground);
+    border-bottom-color: var(--primary);
+}
+
+.q-tab__label {
+    font-size: 13px;
+}
+
+.q-tab__close {
+    font-size: 12px;
+    color: var(--muted-foreground);
+}
+
+.td-tabs__spacer {
+    flex: 1;
+}
+
+.td-tabs__btn {
+    min-height: 28px;
+    padding: 2px 10px;
+    margin: 3px 6px;
+    border-width: 0;
+    border-radius: var(--dbx-radius-md);
+    font-size: 12px;
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+    cursor: pointer;
+}
+
+/* ---------- 查询工作区 ---------- */
+.td-workspace {
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.td-query-editor {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-height: 120px;
+    height: 180px;
+    background-color: var(--background);
+    border-bottom: 1px solid var(--border);
+}
+
+.td-query-editor__toolbar {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    background-color: var(--dbx-chrome);
+    border-bottom: 1px solid var(--border);
+}
+
+.td-query-editor__sql {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    padding: 10px 12px;
+    font-size: 13px;
+    background-color: var(--background);
+    color: var(--foreground);
+    border-width: 0;
+    outline: none;
+}
+
+.td-query-result {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background-color: var(--background);
+}
+
+.td-result-info {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    padding: 5px 12px;
+    font-size: 12px;
+    color: var(--muted-foreground);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+}
+
+.td-result-error {
+    color: var(--destructive);
+}
+
+.td-result-Success { color: var(--success); }
+.td-result-Error { color: var(--destructive); }
+.td-result-Cancel { color: var(--muted-foreground); }
+
+/* 查询取消 / 执行状态（对应 dbx TabExecutionStatus：加载中与正在停止） */
+.td-exec-status {
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.td-exec-status--loading { color: var(--muted-foreground); }
+
+.td-exec-status--stopping { color: var(--warning, #d97706); }
+
+.td-stop-btn {
+    background-color: var(--destructive);
+    color: rgb(255, 255, 255);
+    border-color: var(--destructive);
+}
+
+.td-btn-disabled {
+    opacity: 0.45;
+}
+
+.td-page-size,
+.td-page-size-custom {
+    min-height: 28px;
+    padding: 2px 8px;
+    font-size: 12px;
+    background-color: var(--background);
+    color: var(--foreground);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+}
+
+.td-page-size-custom {
+    width: 96px;
+}
+
+.td-grid-wrap {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+}
+
+.td-grid {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+.td-grid__row {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+}
+
+.td-grid__head {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    background-color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+}
+
+.td-grid__cell {
+    min-width: 120px;
+    max-width: 320px;
+    padding: 5px 10px;
+    font-size: 12.5px;
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    overflow: hidden;
+}
+
+.td-grid__cell--head {
+    font-weight: 600;
+    font-size: 12px;
+    color: var(--muted-foreground);
+}
+
+.td-grid__cell--null {
+    color: var(--muted-foreground);
+    font-style: italic;
+}
+
+.td-grid-empty {
+    padding: 16px;
+    font-size: 13px;
+    color: var(--muted-foreground);
+}
+
+/* ---------- 数据浏览视图 ---------- */
+.td-data-view {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background-color: var(--background);
+}
+
+.td-data-view__toolbar {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    background-color: var(--dbx-chrome);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+}
+
+.td-data-view__title {
+    font-size: 13px;
+    font-weight: 600;
+    flex: 1;
+}
+
+/* ---------- 表单 ---------- */
+.td-form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.td-form__row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+}
+
+.td-form__label {
+    width: 90px;
+    font-size: 13px;
+    color: var(--muted-foreground);
+    flex-shrink: 0;
+}
+
+.td-form__choices {
+    display: flex;
+    flex-direction: row;
+    gap: 8px;
+}
+
+.td-input {
+    flex: 1;
+    min-width: 160px;
+    height: 30px;
+    padding: 4px 10px;
+    font-size: 13px;
+    border-radius: var(--dbx-radius-md);
+    border: 1px solid var(--input);
+    background-color: var(--background);
+    color: var(--foreground);
+}
+
+.td-error {
+    font-size: 12px;
+    color: var(--destructive);
+}
+
+.td-ok {
+    font-size: 12px;
+    color: var(--success);
+}
+
+.td-muted {
+    font-size: 12px;
+    color: var(--muted-foreground);
+}
+
+/* ---------- 模态对话框 ---------- */
+.td-modal {
+    position: fixed;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(0, 0, 0, 0.5);
+    z-index: 100;
+}
+
+.td-modal__card {
+    width: 560px;
+    max-width: 90%;
+    max-height: 90%;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 18px 20px;
+    border-radius: var(--dbx-radius-lg);
+    background-color: var(--popover);
+    color: var(--popover-foreground);
+    border: 1px solid var(--border);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+
+.td-modal__line {
+    font-size: 13px;
+}
+
+.td-modal__actions {
+    display: flex;
+    flex-direction: row;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 6px;
+}
+
+/* ---------- 对话框内的连接类型列表 ---------- */
+.td-type-list {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-height: 150px;
+    overflow: auto;
+}
+
+.td-type-chip {
+    padding: 3px 10px;
+    border-radius: var(--dbx-radius-sm);
+    font-size: 12px;
+    border-width: 1px;
+    border-color: var(--border);
+    background-color: var(--background);
+    color: var(--foreground);
+    cursor: pointer;
+}
+
+.td-type-chip--active {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+    border-color: var(--primary);
+}
+
+/* ---------- dbx 选中项样式（globals.css .dbx-choice-selected 的 @supports 回退块） ---------- */
+.dbx-choice-selected {
+    border-width: 1px;
+    border-color: rgb(23, 23, 23);
+    background-color: rgba(23, 23, 23, 0.08);
+    color: rgb(23, 23, 23);
+    box-shadow: 0 0 0 1px rgba(23, 23, 23, 0.28);
+}
+
+.dbx-choice-selected:hover {
+    background-color: rgba(23, 23, 23, 0.12);
+}
+
+.td-dark .dbx-choice-selected {
+    border-color: rgb(244, 244, 245);
+    background-color: rgba(255, 255, 255, 0.1);
+    color: rgb(244, 244, 245);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28);
+}
+
+.td-dark .dbx-choice-selected:hover {
+    background-color: rgba(255, 255, 255, 0.14);
+}
+
+/* ---------- 设置页（dbx EditorSettingsDialog page 变体） ---------- */
+.td-settings {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    gap: 16px;
+    padding: 16px;
+    overflow: hidden;
+    background-color: var(--background);
+    color: var(--foreground);
+}
+
+.td-settings__title {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1;
+}
+
+.td-settings__layout {
+    display: flex;
+    flex-direction: row;
+    flex: 1;
+    min-height: 0;
+    gap: 12px;
+}
+
+.td-settings__nav {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 160px;
+    min-height: 0;
+    flex-shrink: 0;
+    overflow-y: auto;
+    border-right: 1px solid var(--border);
+    padding-right: 12px;
+}
+
+.td-settings__cat {
+    width: 100%;
+    padding: 8px 12px;
+    border-width: 0;
+    border-radius: var(--dbx-radius-md);
+    text-align: left;
+    font-size: 14px;
+    background-color: transparent;
+    color: var(--muted-foreground);
+    cursor: pointer;
+}
+
+.td-settings__cat:hover {
+    background-color: var(--muted);
+    color: var(--foreground);
+}
+
+.td-settings__cat--active {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.td-settings__cat--active:hover {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+}
+
+.td-settings__main {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    padding-left: 4px;
+}
+
+.td-settings__search-wrap {
+    flex-shrink: 0;
+    padding: 4px 8px 12px 8px;
+}
+
+.td-settings__search {
+    height: 44px;
+    width: 100%;
+    padding-left: 44px;
+    padding-right: 40px;
+    border-radius: var(--dbx-radius-xl);
+    border: 1px solid var(--border);
+    background-color: var(--muted);
+    color: var(--foreground);
+    font-size: 14px;
+}
+
+.td-settings__scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-left: 4px;
+    padding-right: 8px;
+}
+
+.td-settings__section {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+}
+
+.td-settings__top-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 12px;
+    row-gap: 16px;
+}
+
+.td-settings__field {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.td-settings__label-row {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-end;
+    gap: 4px;
+    height: 36px;
+}
+
+.td-settings__label-row--color {
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.td-settings__label {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--foreground);
+}
+
+.td-settings__label--small {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--muted-foreground);
+}
+
+.td-settings__select {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    width: 100%;
+    padding: 0 10px;
+    border-radius: var(--dbx-radius-md);
+    border: 1px solid var(--input);
+    background-color: var(--background);
+    color: var(--foreground);
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.td-settings__select:hover {
+    background-color: var(--muted);
+}
+
+.td-settings__options {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-height: 180px;
+    overflow-y: auto;
+    padding: 4px;
+    border-radius: var(--dbx-radius-md);
+    border: 1px solid var(--border);
+    background-color: var(--popover);
+    color: var(--popover-foreground);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.td-settings__option {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-width: 0;
+    border-radius: var(--dbx-radius-sm);
+    background-color: transparent;
+    color: var(--popover-foreground);
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.td-settings__option:hover {
+    background-color: var(--muted);
+}
+
+.td-settings__option--active {
+    background-color: var(--muted);
+    color: var(--foreground);
+}
+
+.td-settings__option-search-wrap {
+    padding: 2px 2px 4px 2px;
+}
+
+.td-settings__option-search {
+    height: 26px;
+    font-size: 13px;
+}
+
+.td-settings__option-empty {
+    padding: 6px 8px;
+    font-size: 13px;
+    color: var(--muted-foreground);
+}
+
+.td-settings__option-check {
+    width: 12px;
+    flex-shrink: 0;
+    font-size: 12px;
+    color: var(--foreground);
+}
+
+.td-settings__font-trigger {
+    justify-content: space-between;
+}
+
+.td-settings__font-label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.td-settings__font-options {
+    max-height: 256px;
+}
+
+.td-settings__font-option {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.td-settings__swatch {
+    width: 12px;
+    height: 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    flex-shrink: 0;
+}
+
+.td-settings__color-input {
+    width: 64px;
+    height: 24px;
+    flex-shrink: 0;
+    border-radius: var(--dbx-radius-default);
+    border: 1px solid var(--border);
+    background-color: transparent;
+    color: var(--foreground);
+    font-size: 11px;
+}
+
+.td-settings__item {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 8px 12px;
+    border-radius: var(--dbx-radius-md);
+    border: 1px solid var(--border);
+    background-color: var(--muted);
+}
+
+.td-settings__item:hover {
+    border-color: var(--muted-foreground);
+    background-color: var(--accent);
+}
+
+.td-settings__item-text {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    flex: 1;
+}
+
+.td-settings__desc {
+    font-size: 12px;
+    color: var(--muted-foreground);
+}
+
+.td-settings__font-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.td-settings__theme-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.td-settings__group {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+
+.td-settings__button-row {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.td-settings__choice {
+    height: 32px;
+    padding: 0 12px;
+    border-width: 1px;
+    border-color: var(--border);
+    border-radius: var(--dbx-radius-md);
+    background-color: var(--background);
+    color: var(--foreground);
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.td-settings__choice:hover {
+    background-color: var(--muted);
+}
+
+.td-settings__switch {
+    height: 24px;
+    min-width: 44px;
+    padding: 0 10px;
+    border-width: 1px;
+    border-color: var(--border);
+    border-radius: 12px;
+    background-color: var(--secondary);
+    color: var(--muted-foreground);
+    font-size: 11px;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+.td-settings__switch--on {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+    border-color: var(--primary);
+}
+
+.td-settings__transfer {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px;
+    border-radius: var(--dbx-radius-lg);
+    border: 1px solid var(--border);
+    background-color: var(--card);
+    color: var(--card-foreground);
+}
+
+.td-settings__transfer-text {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    flex: 1;
+}
+
+.td-settings__transfer-actions {
+    display: flex;
+    flex-direction: row;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.td-settings__footer {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    flex-shrink: 0;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+}
+
+.td-settings__spacer {
+    flex: 1;
+}
+
+.td-settings__action {
+    height: 36px;
+    padding: 0 16px;
+    border-width: 1px;
+    border-color: var(--border);
+    border-radius: var(--dbx-radius-md);
+    background-color: var(--background);
+    color: var(--foreground);
+    font-size: 14px;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.td-settings__action:hover {
+    background-color: var(--muted);
+}
+
+.td-settings__action--primary {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+    border-color: var(--primary);
+}
+
+.td-settings__action--primary:hover {
+    background-color: var(--primary);
+}
+
+.td-settings__action--disabled {
+    background-color: var(--muted);
+    color: var(--muted-foreground);
+    border-color: var(--border);
+}
+
+/* ---------- 导入确认模态 ---------- */
+.td-import__row {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.td-import__key {
+    flex-shrink: 0;
+    color: var(--muted-foreground);
+    font-size: 13px;
+}
+
+.td-import__value {
+    min-width: 0;
+    text-align: right;
+    font-size: 12px;
+    color: var(--foreground);
+    font-weight: 600;
+}
+
+/* ---------- Toast（dbx ToastHost：底部居中、前景色底、背景色文字） ---------- */
+.td-toast-host {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 24px;
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    z-index: 200;
+}
+
+.td-toast {
+    padding: 8px 16px;
+    border-radius: var(--dbx-radius-lg);
+    background-color: var(--foreground);
+    color: var(--background-solid);
+    font-size: 14px;
+    box-shadow: 0 10px 15px rgba(0, 0, 0, 0.1), 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+/* ---------- 数据表格/编辑器字体族（dbx .dbx-editor-font-family / .dbx-data-grid-font-family） ---------- */
+.td-font-editor {
+    font-family: var(--dbx-editor-font-family);
+}
+
+.td-font-grid {
+    font-family: var(--dbx-data-grid-font-family);
+}
+
+.td-grid__cell--number {
+    text-align: right;
+}
+
+.td-lang {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+}
+
+
+/* ---------- 连接对话框（dbx ConnectionDialog：两步式 选择器/配置表单） ---------- */
+.td-modal__footer {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-shrink: 0;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+}
+
+.td-modal__footer-left,
+.td-modal__footer-right {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.td-modal__footer-left {
+    flex: 1;
+}
+
+.td-conn-dialog {
+    padding: 0;
+    gap: 0;
+    overflow: hidden;
+    background-color: var(--background);
+    color: var(--foreground);
+}
+
+.td-conn-dialog--picker {
+    width: 880px;
+    max-width: 96%;
+    height: 720px;
+    max-height: 92%;
+}
+
+.td-conn-dialog--config {
+    width: 660px;
+    max-width: 96%;
+    height: 92%;
+    max-height: 800px;
+}
+
+.td-conn-dialog .td-modal__footer {
+    padding: 10px 20px 14px 20px;
+}
+
+/* 选择器工具栏 */
+.td-picker__toolbar {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    padding: 14px 16px 10px 16px;
+}
+
+.td-picker__views {
+    display: flex;
+    flex-direction: row;
+    gap: 2px;
+    padding: 2px;
+    border-radius: var(--dbx-radius-lg);
+    border: 1px solid var(--border);
+    background-color: var(--muted);
+    flex-shrink: 0;
+}
+
+.td-picker__view {
+    min-width: 28px;
+    min-height: 28px;
+    padding: 2px 8px;
+    background-color: transparent;
+    color: var(--muted-foreground);
+}
+
+.td-picker__view:hover {
+    background-color: var(--background);
+    color: var(--foreground);
+}
+
+.td-picker__view--active {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+}
+
+.td-picker__view--active:hover {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+}
+
+.td-picker__search {
+    flex: 1;
+    min-width: 0;
+    height: 36px;
+    padding-left: 10px;
+}
+
+.td-conn-dialog__close {
+    min-width: 32px;
+    min-height: 32px;
+    padding: 2px 8px;
+    flex-shrink: 0;
+}
+
+/* 选择器主体：左侧分类 + 右侧结果 */
+.td-picker__body {
+    display: flex;
+    flex-direction: row;
+    flex: 1;
+    min-height: 0;
+    gap: 16px;
+    padding: 0 16px;
+}
+
+.td-picker__nav {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex-shrink: 0;
+    width: 160px;
+    padding: 2px 14px 2px 2px;
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+}
+
+.td-picker__nav .td-settings__cat {
+    width: 100%;
+    text-align: left;
+    justify-content: flex-start;
+    height: 34px;
+    min-height: 34px;
+    padding: 6px 12px;
+    font-size: 13px;
+}
+
+.td-picker__results {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1;
+    min-width: 0;
+    overflow-y: auto;
+    padding: 2px 8px 12px 2px;
+}
+
+.td-picker__heading {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--foreground);
+}
+
+.td-picker__section-title {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted-foreground);
+}
+
+.td-picker__empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 48px 24px;
+    border-radius: var(--dbx-radius-xl);
+    border: 1px dashed var(--border);
+}
+
+.td-picker__empty-title {
+    font-size: 14px;
+    color: var(--muted-foreground);
+}
+
+/* 列表视图 */
+.td-picker__list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.td-picker__row-wrap {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.td-picker__row {
+    grid-row-start: 1;
+    grid-column-start: 1;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 8px 48px 8px 12px;
+    border-radius: var(--dbx-radius-default);
+    border: 1px solid var(--border);
+    background-color: var(--background);
+    cursor: pointer;
+}
+
+.td-picker__row:hover {
+    border-color: var(--primary);
+    background-color: var(--muted);
+}
+
+.td-picker__row--selected {
+    border-color: var(--primary);
+    background-color: color-mix(in srgb, var(--primary) 8%, var(--background));
+}
+
+/* 图标视图 */
+.td-picker__grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.td-picker__tile-wrap {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.td-picker__tile {
+    grid-row-start: 1;
+    grid-column-start: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    min-height: 96px;
+    padding: 12px;
+    border-radius: var(--dbx-radius-default);
+    border: 1px solid var(--border);
+    background-color: var(--background);
+    text-align: center;
+    cursor: pointer;
+}
+
+.td-picker__tile:hover {
+    border-color: var(--primary);
+    background-color: var(--muted);
+}
+
+.td-picker__tile--selected {
+    border-color: var(--primary);
+    background-color: color-mix(in srgb, var(--primary) 8%, var(--background));
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.td-picker__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--dbx-radius-xl);
+    background-color: var(--muted);
+    color: var(--foreground);
+    font-size: 16px;
+    font-weight: 600;
+    flex-shrink: 0;
+}
+
+.td-picker__icon--sm {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--dbx-radius-md);
+    font-size: 13px;
+}
+
+.td-picker__label {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--foreground);
+    text-align: center;
+}
+
+/* 星标不再使用 position:absolute：AwAUI 的绝对定位会落到卡片底部，命中测试会点到相邻元素。
+   图标卡片用 tile-wrap 叠层（tile 占满格子，星标以负 margin 叠在右上角）；列表行内作为 flex 项贴右。 */
+.td-picker__star {
+    min-width: 24px;
+    min-height: 24px;
+    padding: 0 4px;
+    border-width: 0;
+    border-radius: 12px;
+    background-color: transparent;
+    color: var(--muted-foreground);
+    font-size: 13px;
+    box-shadow: none;
+}
+
+.td-picker__star--on {
+    color: #f59e0b;
+}
+
+.td-picker__tile-wrap .td-picker__star {
+    grid-row-start: 1;
+    grid-column-start: 1;
+    justify-self: end;
+    align-self: start;
+    margin: 6px 6px 0 0;
+    position: relative;
+    z-index: 1;
+}
+
+.td-picker__row-wrap .td-picker__star {
+    grid-row-start: 1;
+    grid-column-start: 1;
+    justify-self: end;
+    align-self: start;
+    margin: 11px 12px 0 0;
+    position: relative;
+    z-index: 1;
+}
+
+/* 配置步：标题、标签页、内容 */
+.td-conn-dialog__head {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-shrink: 0;
+    padding: 16px 20px 8px 20px;
+}
+
+.td-conn-dialog__head .q-card__title {
+    font-size: 18px;
+    margin: 0;
+}
+
+.q-tabs.td-conn-dialog__tabs {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    min-height: 0;
+    flex-shrink: 0;
+    padding: 0 20px 8px 20px;
+    background-color: transparent;
+    border-bottom: 1px solid var(--border);
+}
+
+.q-tab.td-conn-tab {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    padding: 6px 12px;
+    border-radius: var(--dbx-radius-md);
+    border-bottom-width: 0;
+    font-size: 13px;
+    color: var(--muted-foreground);
+    cursor: pointer;
+}
+
+.td-conn-tab:hover {
+    background-color: var(--muted);
+    color: var(--foreground);
+}
+
+.td-conn-tab--active {
+    background-color: var(--muted);
+    color: var(--foreground);
+    font-weight: 600;
+}
+
+.td-conn-dialog__content {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 14px 20px 10px 20px;
+}
+
+.td-conn-dialog__error {
+    flex-shrink: 0;
+    padding: 0 20px 6px 20px;
+}
+
+/* 配置表单网格：4 列 label 1 + content 3（对应 dbx grid-cols-4 gap-4） */
+.td-cform {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.td-cform--advanced,
+.td-cform--tls {
+    gap: 10px;
+}
+
+/* 配置表单内的下拉触发器在 flex 列里不被纵向拉伸。 */
+.td-cform .td-settings__select {
+    align-self: flex-start;
+}
+
+.td-cform__section {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--foreground);
+}
+
+.td-cform__row {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.td-cform__label {
+    flex-shrink: 0;
+    width: 120px;
+    padding-top: 6px;
+    font-size: 13px;
+    color: var(--muted-foreground);
+    text-align: left;
+}
+
+.td-cform__content {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1;
+    min-width: 0;
+}
+
+.td-cform__inline {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    flex-wrap: wrap;
+}
+
+.td-cform__input {
+    flex: 1;
+    min-width: 0;
+    height: 34px;
+    font-size: 13px;
+}
+
+.td-cform__readonly {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    height: 34px;
+    padding: 4px 10px;
+    border-radius: var(--dbx-radius-md);
+    border: 1px solid var(--border);
+    background-color: var(--muted);
+    color: var(--muted-foreground);
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.td-cform__hostport {
+    display: flex;
+    flex-direction: row;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+}
+
+.td-cform__host {
+    flex: 1;
+    min-width: 0;
+    height: 34px;
+}
+
+.td-cform__port {
+    flex: 0 0 84px;
+    width: 84px;
+    min-width: 0;
+    height: 34px;
+}
+
+.td-cform__select-wrap {
+    position: relative;
+    min-width: 200px;
+    flex: 1;
+}
+
+.td-cform__options {
+    margin-top: 4px;
+}
+
+.td-cform__sublabel {
+    flex-shrink: 0;
+    width: 110px;
+    font-size: 12px;
+    color: var(--muted-foreground);
+}
+
+.td-cform__sublabel--top {
+    padding-top: 6px;
+}
+
+.td-cform__number {
+    flex: none;
+    width: 120px;
+    min-width: 0;
+    height: 30px;
+    align-self: flex-start;
+}
+
+.td-cform__textarea {
+    flex: none;
+    min-height: 76px;
+    padding: 8px 10px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    resize: vertical;
+    white-space: pre;
+}
+
+.td-form__hint {
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--muted-foreground);
+}
+
+/* 多行内联行（SSH 表单）中让输入框占满剩余宽度 */
+.td-transport {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1;
+    min-width: 0;
+}
+
+.td-transport__layer {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: var(--dbx-radius-md);
+    border: 1px solid var(--border);
+    background-color: var(--background);
+}
+
+.td-transport__layer--on {
+    border-color: var(--primary);
+    background-color: color-mix(in srgb, var(--primary) 6%, var(--background));
+}
+
+.td-transport__name {
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+    color: var(--foreground);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.td-transport__actions {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.td-cform__inline .td-input {
+    flex: 1;
+    min-width: 0;
+    height: 32px;
+}
+
+.td-cform__sshport {
+    flex: 0 0 84px !important;
+    width: 84px;
+}
+
+/* 复选按钮（映射 dbx Checkbox） */
+.td-checkbox {
+    align-self: flex-start;
+    min-height: 30px;
+    padding: 2px 8px;
+    border-radius: var(--dbx-radius-md);
+    font-size: 13px;
+    background-color: transparent;
+    color: var(--foreground);
+    box-shadow: none;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+.td-checkbox:hover {
+    background-color: var(--muted);
+}
+
+.td-checkbox--on {
+    color: var(--foreground);
+}
+
+/* 类型按钮与颜色圆点 */
+.td-conn-type-btn {
+    gap: 8px;
+}
+
+.td-conn-type-btn__dot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 11px;
+    background-color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--foreground);
+}
+
+.td-conn-color {
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    min-height: 24px;
+    padding: 0;
+    border-radius: 12px;
+    border-width: 2px;
+    box-shadow: none;
+}
+
+.td-conn-color--active {
+    outline: 2px solid var(--primary);
+    outline-offset: 1px;
+}

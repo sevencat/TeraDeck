@@ -18,6 +18,9 @@ public sealed class StateStore : IDisposable
 
     public string DbPath { get; }
 
+    /// <summary>凭据编解码器（连接级敏感字段如 SQLite 加密密码复用同一密钥加密落盘）。</summary>
+    public SecretCodec Secrets => _secrets;
+
     public StateStore(AppPaths paths, SecretCodec? secrets = null)
         : this($"Data Source={paths.ConfigDbPath};Mode=ReadWriteCreate;Cache=Shared;Pooling=False", paths.ConfigDbPath, secrets ?? SecretCodec.FromKeyFile(Path.Combine(paths.DataDir, "secret.key")))
     {
@@ -168,7 +171,7 @@ public sealed class StateStore : IDisposable
     {
         string? json = GetSetting("app_settings");
         if (string.IsNullOrEmpty(json)) return new AppSettings();
-        try { return JsonSerializer.Deserialize(json, DbDeckJson.Default.AppSettings) ?? new AppSettings(); }
+        try { return Services.SettingsService.WithNormalizedDefaults(JsonSerializer.Deserialize(json, DbDeckJson.Default.AppSettings) ?? new AppSettings()); }
         catch { return new AppSettings(); }
     }
 

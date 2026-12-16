@@ -83,16 +83,18 @@ internal sealed class HeadlessApp : IDisposable
         PngCodec.Save(Window.Framebuffer!, path);
     }
 
-    public IEnumerable<Element> All()
+    /// <summary>根元素下的当前元素树（先序遍历；不包含上一帧残留的旧根子树）。</summary>
+    public IEnumerable<Element> All() => All(RootElement);
+
+    /// <summary>按先序遍历（父节点在前、同级按屏幕 x/y 从左到右从上到下）枚举子树。</summary>
+    public IEnumerable<Element> All(Element root) => Walk(root);
+
+    static IEnumerable<Element> Walk(Element e)
     {
-        var stack = new Stack<Element>();
-        stack.Push(RootElement);
-        while (stack.Count > 0)
-        {
-            var e = stack.Pop();
-            yield return e;
-            foreach (var child in e.Children) stack.Push(child);
-        }
+        yield return e;
+        foreach (var child in e.Children)
+            foreach (var d in Walk(child))
+                yield return d;
     }
 
     public Element? FindByText(string text) =>

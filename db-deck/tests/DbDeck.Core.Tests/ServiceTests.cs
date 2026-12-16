@@ -31,10 +31,14 @@ public sealed class ServiceTests : IAsyncLifetime
         using var state = new StateStore(paths, new SecretCodec(new byte[32]));
         await using CoreHost host = CoreHost.CreateInMemory(state, paths);
 
-        ConnectionConfig cfg = host.Connections.SaveConfig(new ConnectionConfig { Id = "c1", Name = "本地", DbType = "sqlite", Database = DbPath, Password = "p@ss", SavePassword = true });
+        // 明文 SQLite 配置不携带密码：DbDeck 的 SQLite 驱动与 dbx 一致，Password 即 SQLCipher 密钥，
+        // 而未启用 sqlite-sqlcipher 特性时带密码连接会返回 “Encrypted SQLite support is not compiled...”。
+        // 密码的加密保存/解密读取与测试连接的凭据解析见 Encrypted_sqlite_reports_missing_sqlcipher_feature
+        // 与 Test_connection_prefers_editor_password_and_falls_back_to_saved_password。
+        ConnectionConfig cfg = host.Connections.SaveConfig(new ConnectionConfig { Id = "c1", Name = "本地", DbType = "sqlite", Database = DbPath });
         Assert.Equal("c1", cfg.Id);
         Assert.Single(host.Connections.ListConfigs());
-        Assert.Equal("p@ss", host.Connections.GetConfig("c1")!.Password);
+        Assert.Equal(string.Empty, host.Connections.GetConfig("c1")!.Password);
 
         ConnectionTestResult test = await host.Connections.TestAsync(cfg);
         Assert.True(test.Success, test.Message);
@@ -70,6 +74,77 @@ public sealed class ServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Encrypted_sqlite_reports_missing_sqlcipher_feature()
+    {
+        var paths = new AppPaths(_dir);
+        using var state = new StateStore(paths, new SecretCodec(new byte[32]));
+        await using CoreHost host = CoreHost.CreateInMemory(state, paths);
+
+        ConnectionConfig cfg = host.Connections.SaveConfig(new ConnectionConfig { Id = "enc", Name = "加密", DbType = "sqlite", Database = DbPath, Password = "p@ss", SavePassword = true });
+        Assert.Equal("p@ss", host.Connections.GetConfig("enc")!.Password);
+
+        ConnectionTestResult test = await host.Connections.TestAsync(cfg);
+        Assert.False(test.Success);
+        Assert.Contains("Encrypted SQLite support is not compiled", test.Message);
+
+        ConnectionResponse conn = await host.Connections.ConnectAsync(cfg);
+        Assert.False(conn.Success);
+        Assert.Contains("Encrypted SQLite support is not compiled", conn.Message);
+        Assert.False(host.Connections.IsConnected("enc"));
+    }
+
+    private sealed class CapturingDriver : IDatabaseDriver
+    {
+        public string DbType => "probe";
+        public string Name => "probe";
+        public ConnectionConfig? LastTested;
+
+        public Task<ConnectionTestResult> TestConnectionAsync(ConnectionConfig config, CancellationToken cancellationToken = default)
+        {
+            LastTested = config;
+            return Task.FromResult(new ConnectionTestResult { Success = true, Message = "ok", ServerVersion = "1" });
+        }
+
+        public Task<IDatabaseSession> ConnectAsync(ConnectionConfig config, ConnectionEndpoint endpoint, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("probe connect");
+    }
+
+    [Fact]
+    public async Task Test_connection_prefers_editor_password_and_falls_back_to_saved_password()
+    {
+        var paths = new AppPaths(_dir);
+        using var state = new StateStore(paths, new SecretCodec(new byte[32]));
+        var drivers = new DriverRegistry();
+        var probe = new CapturingDriver();
+        drivers.Register(probe);
+        await using var manager = new ConnectionManager(drivers, state);
+
+        manager.SaveConfig(new ConnectionConfig { Id = "s1", Name = "s1", DbType = "probe", Host = "h", Port = 1234, Database = "d", Password = "p@ss", SavePassword = true });
+        Assert.Equal("p@ss", manager.GetConfig("s1")!.Password);
+
+        // 未携带密码（例如浏览器已脱敏）→ 使用存储的解密密码。
+        ConnectionTestResult savedCred = await manager.TestAsync(new ConnectionConfig { Id = "s1", DbType = "probe", Database = "d" });
+        Assert.True(savedCred.Success, savedCred.Message);
+        Assert.Equal("p@ss", probe.LastTested!.Password);
+
+        // 编辑器里输入了新密码 → 新密码优先，不被存储密码覆盖。
+        ConnectionTestResult newCred = await manager.TestAsync(new ConnectionConfig { Id = "s1", DbType = "probe", Database = "d", Password = "replacement" });
+        Assert.True(newCred.Success, newCred.Message);
+        Assert.Equal("replacement", probe.LastTested!.Password);
+
+        // 未保存的草稿：沿用传入密码；连接时也使用传入配置。
+        ConnectionTestResult draft = await manager.TestAsync(new ConnectionConfig { Id = "draft", DbType = "probe", Database = "d", Password = "draft-pass" });
+        Assert.True(draft.Success, draft.Message);
+        Assert.Equal("draft-pass", probe.LastTested!.Password);
+
+        // 未保存密码（SavePassword=false 且库中无密码）→ 密码为空。
+        manager.SaveConfig(new ConnectionConfig { Id = "s2", Name = "s2", DbType = "probe", Database = "d", SavePassword = false }, persistPassword: false);
+        ConnectionTestResult noSaved = await manager.TestAsync(new ConnectionConfig { Id = "s2", DbType = "probe", Database = "d" });
+        Assert.True(noSaved.Success, noSaved.Message);
+        Assert.Equal(string.Empty, probe.LastTested!.Password);
+    }
+
+    [Fact]
     public async Task Settings_and_saved_sql_services_roundtrip()
     {
         using var state = new StateStore(new AppPaths(_dir), new SecretCodec(new byte[32]));
@@ -95,10 +170,10 @@ public sealed class ServiceTests : IAsyncLifetime
     {
         using var state = StateStore.OpenInMemory();
         await using CoreHost host = CoreHost.CreateInMemory(state, new AppPaths(_dir));
-        ConnectionResponse resp = await host.Connections.ConnectAsync(new ConnectionConfig { Id = "x", DbType = "mysql", Database = "d" });
+        ConnectionResponse resp = await host.Connections.ConnectAsync(new ConnectionConfig { Id = "x", DbType = "oracle", Database = "d" });
         Assert.False(resp.Success);
-        Assert.Contains("mysql", resp.Message);
-        ConnectionTestResult test = await host.Connections.TestAsync(new ConnectionConfig { Id = "x", DbType = "mysql" });
+        Assert.Contains("oracle", resp.Message);
+        ConnectionTestResult test = await host.Connections.TestAsync(new ConnectionConfig { Id = "x", DbType = "oracle" });
         Assert.False(test.Success);
     }
 
